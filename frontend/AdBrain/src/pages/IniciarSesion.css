@@ -1,7 +1,7 @@
 /* Estilos para IniciarSesion.tsx */
 
 :root{
-  --bg: #f5f7fb;
+  --bg: #F5FFFA;
   --card: #ffffff;
   --muted: #6b7280;
   --primary: #2563eb;
@@ -11,7 +11,7 @@
 }
 
 .login-page{
-  min-height:100vh;
+  height:100vh;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -21,7 +21,6 @@
 
 .login-container{
   width:100%;
-  max-width:420px;
 }
 
 .login-header{
@@ -112,4 +111,15 @@
 @media (max-width:420px){
   .login-container{padding:0 6px}
   .card{padding:1rem}
+}
+
+/* Ocultar scrollbar */
+::-webkit-scrollbar {
+  display: none;
+}
+::-moz-scrollbar {
+  display: none;
+}
+* {
+  scrollbar-width: none;
 }
