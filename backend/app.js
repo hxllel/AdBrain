@@ -10,6 +10,7 @@ require("dotenv").config({ path: path.resolve(__dirname, ".env") }); // ← El .
 const app = express();
 
 const rutamain = require("./api/main_api")(passport);
+const ruta_api = require("./api/api_user")(passport);
 
 // 1. Middlewares básicos PRIMERO
 app.use(express.json());
@@ -49,6 +50,8 @@ app.set("port", PORT);
 
 // 6. Rutas
 app.use("/", rutamain);
+
+app.use("/", ruta_api);
 
 // 7. Iniciar servidor
 app.listen(PORT, () => {

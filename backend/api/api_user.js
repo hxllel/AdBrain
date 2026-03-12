@@ -1,3 +1,162 @@
-const express = rquire("express");
+const express = require("express");
+const path = require("path");
+const fs = require("fs");
+const sharp = require("sharp");
+const { v4: uuidv4 } = require("uuid");
+const multer = require("multer");
+
+// Importar middlewares y modelos
+const { requireAuth } = require("../middleware/auth");
+const {
+  Usuario,
+  Empresa,
+  Producto,
+  Publicidad,
+  Imagen,
+} = require("../models/model");
+
 const router = express.Router();
-const { Usuario, Empresa, Producto, Publicidad } = require("../models/model");
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Solo se permiten imágenes"));
+    }
+  },
+});
+
+const uploadDir = path.join(__dirname, "../../uploads/productos");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+module.exports = function (passport) {
+  const router = express.Router();
+
+  router.use(requireAuth);
+
+  router.post("/CrearEmpresa", async (req, res) => {
+    const {
+      nombre,
+      telefono_celular,
+      calle,
+      numero_exterior,
+      numero_interior,
+      colonia,
+      municipio,
+      estado,
+      pais,
+      giro,
+      descripcion,
+    } = req.body;
+
+    const { id } = req.user;
+    console.log("Usuario autenticado:", req.user);
+    try {
+      await Empresa.create({
+        id: uuidv4(),
+        nombre,
+        telefono_celular,
+        calle,
+        numero_exterior,
+        numero_interior,
+        colonia,
+        municipio,
+        estado,
+        pais,
+        giro,
+        descripcion,
+        usuario_id: id,
+      });
+      res.json({ message: "Empresa creada exitosamente", success: true });
+    } catch (err) {
+      console.error("Error al crear empresa:", err);
+    }
+  });
+
+  router.get("/Empresas", async (req, res) => {
+    const { id } = req.user;
+
+    try {
+      const empresas = await Empresa.findAll({ where: { usuario_id: id } });
+      res.json({ empresas });
+    } catch (err) {
+      console.error("Error al obtener empresas:", err);
+    }
+  });
+
+  router.get("/Productos/:id", async (req, res) => {
+    const empresaId = req.params.id;
+
+    try {
+      const productos = await Producto.findAll({
+        where: { empresa_id: empresaId },
+      });
+      res.json({ productos });
+    } catch (err) {
+      console.error("Error al obtener productos:", err);
+    }
+  });
+
+  router.post(
+    "/RegistrarProducto/:id",
+    upload.array("imagenes", 10), // limite opcional
+    async (req, res) => {
+      const empresaId = req.params.id;
+      const { nombre, precio, descripcion } = req.body;
+      const files = req.files;
+
+      try {
+        const producto = await Producto.create({
+          id: uuidv4(),
+          nombre,
+          precio,
+          descripcion,
+          empresa_id: empresaId,
+        });
+
+        const imagenes = [];
+
+        if (files && files.length > 0) {
+          for (const file of files) {
+            const imagenProcesada = await sharp(file.buffer)
+              .resize(1200, 1200, {
+                fit: "inside",
+                withoutEnlargement: true,
+              })
+              .jpeg({ quality: 80 })
+              .toBuffer();
+
+            const imagenId = uuidv4();
+
+            await Imagen.create({
+              id: imagenId,
+              producto_id: producto.id,
+              foto: imagenProcesada,
+            });
+
+            imagenes.push(imagenId);
+          }
+        }
+
+        return res.json({
+          success: true,
+          producto,
+          imagenes,
+        });
+      } catch (err) {
+        console.log("Error al crear producto:", err);
+
+        return res.status(500).json({
+          success: false,
+          error: "Error al crear producto",
+        });
+      }
+    },
+  );
+  return router;
+};
