@@ -36,10 +36,16 @@ CREATE TABLE producto (
     id VARCHAR(36) PRIMARY KEY,
     nombre VARCHAR(200) NOT NULL,
     precio FLOAT NOT NULL,
-    foto BYTEA,
     descripcion TEXT NOT NULL,
     empresa_id VARCHAR(36) NOT NULL,
     CONSTRAINT fk_producto_empresa FOREIGN KEY (empresa_id) REFERENCES empresa (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE TABLE imagen (
+    id VARCHAR(36) PRIMARY KEY,
+    foto LONGBLOB NOT NULL,
+    producto_id VARCHAR(36) NOT NULL,
+    CONSTRAINT fk_imagen_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE publicidad (
@@ -47,5 +53,7 @@ CREATE TABLE publicidad (
     medio BYTEA,
     texto TEXT,
     producto_id VARCHAR(36) NOT NULL,
-    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+    foto_id VARCHAR(36),
+    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT fk_publicidad_imagen FOREIGN KEY (foto_id) REFERENCES imagen (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 );
