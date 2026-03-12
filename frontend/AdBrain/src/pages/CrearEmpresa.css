@@ -1,0 +1,243 @@
+/* Estilos para CrearEmpresa.tsx */
+
+:root{
+  --bg: #F5FFFA;
+  --card: #ffffff;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-contrast: #ffffff;
+  --danger: #ef4444;
+  --border: #e6e9ef;
+}
+
+.login-page{
+  min-height:100vh;       /* use min-height instead of fixed height so content can grow and be scrolled */
+  display:flex;
+  flex-direction:column;   /* permite que el contenido fluya verticalmente */
+  align-items:center;
+  justify-content:flex-start; /* iniciar desde arriba en lugar de centrar */
+  background:var(--bg);
+  padding:1rem;
+  box-sizing:border-box;
+  overflow:auto; /* asegura capacidad de scroll si hay exceso de contenido */
+}
+
+.login-container{
+  width:90%;            /* ocupar la mayor parte del viewport sin salirse */
+  max-width: 1920px;    /* límite máximo en pantallas grandes */
+  margin:0 auto;        /* centrar horizontalmente */
+  box-sizing: border-box;
+  /* si desea zoom por defecto, use transform o zoom aquí:
+     transform: scale(1);
+  */
+}
+
+/* entradas de formulario ocupan todo el ancho disponible */
+.input{
+  height:44px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  padding:0 0.75rem;
+  font-size:1rem;
+  transition:border-color 0.2s;
+  width:100%;
+  box-sizing:border-box;
+}
+
+.login-header{
+  text-align:center;
+  margin-bottom:1.5rem;
+  background: #eef2ff;
+  padding: 1rem 0;
+  border-radius: 8px;
+}
+.logo{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:56px;
+  height:56px;
+  border-radius:12px;
+  background:linear-gradient(135deg, #eef2ff, #c7d2fe);
+  margin:0 auto 0.5rem auto;
+}
+
+.title{
+  font-size:2rem;
+  font-weight:800;
+  margin:0.3rem 0 0;
+  color:#0f172a;
+  background: linear-gradient(45deg, #2563eb, #1e40af);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: 0 4px 8px var(--shadow);
+}
+
+.subtitle{
+  margin-top:0.35rem;
+  font-size:0.875rem;
+  color:var(--muted);
+}
+
+.card{
+  background:var(--card);
+  border-radius:12px;
+  padding:1.5rem;
+  box-shadow:0 4px 6px -1px rgba(0,0,0,0.1),0 2px 4px -1px rgba(0,0,0,0.06);
+}
+
+.alert{
+  display:flex;
+  align-items:center;
+  gap:0.5rem;
+  padding:0.75rem;
+  border-radius:8px;
+  background:#fef2f2;
+  border:1px solid #fecaca;
+  margin-bottom:1rem;
+}
+
+.alert-text{
+  font-size:0.875rem;
+  color:#dc2626;
+}
+
+.form{
+  display:flex;
+  flex-wrap:wrap;      /* permite que los campos se muevan a la siguiente línea */
+  gap:1rem;
+  justify-content:center;
+}
+
+/* para equipos de escritorio: tamaño de letra más grande */
+@media (min-width:1024px) {
+  .label { font-size:1rem; }
+  .input { font-size:1.125rem; height:48px; }
+  .title { font-size:2.5rem; }
+  .subtitle { font-size:1rem; }
+}
+
+.form-group{
+  display:flex;
+  flex-direction:column;
+  gap:0.5rem;
+  flex:1 1 45%;        /* crece hasta 45% y puede encoger */
+  min-width:220px;     /* evita que se vuelvan demasiado estrechos */
+}
+
+/* forzar a apilarse en pantallas pequeñas */
+@media (max-width:600px) {
+  .form-group {
+    flex:1 1 100%;
+  }
+}
+
+.label{
+  font-size:0.875rem;
+  font-weight:500;
+  color:#374151;
+}
+
+.input{
+  height:44px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  padding:0 0.75rem;
+  font-size:1rem;
+  transition:border-color 0.2s;
+  width:100%;
+  box-sizing:border-box;
+}
+.input:focus{
+  outline:none;
+  border-color:var(--primary);
+}
+
+.password-wrapper{
+  position:relative;
+}
+
+.password-toggle{
+  position:absolute;
+  right:10px;
+  top:50%;
+  transform:translateY(-50%);
+  background:transparent;
+  border:0;
+  padding:4px;
+  cursor:pointer;
+  color:var(--muted);
+}
+
+.btn{
+  height:44px;
+  border-radius:10px;
+  border:0;
+  background:var(--primary);
+  color:var(--primary-contrast);
+  font-weight:600;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.btn:disabled{
+  opacity:0.6;
+  cursor:default;
+}
+
+.spinner{
+  height:18px;
+  width:18px;
+  animation:spin 1s linear infinite;
+}
+
+@keyframes spin{
+  to{
+    transform:rotate(360deg);
+  }
+}
+
+.footer-text{
+  margin-top:0.9rem;
+  text-align:center;
+  font-size:0.82rem;
+  color:var(--muted);
+}
+
+/* Ocultar scrollbar */
+::-webkit-scrollbar {
+  display: none;
+}
+::-moz-scrollbar {
+  display: none;
+}
+* {
+  scrollbar-width: none;
+}
+
+@media (max-width:420px){
+  .login-container{
+    width:100%;
+    padding:0 6px;
+  }
+  .card{
+    padding:1rem;
+  }
+  .title{
+    font-size:1.5rem;
+  }
+  .input{
+    height:40px;
+  }
+}
+
+/* escala ligera en pantallas grandes */
+@media (min-width:1200px) {
+  .login-container {
+    transform: scale(1.05);
+    transform-origin: top center;
+  }
+}

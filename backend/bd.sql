@@ -49,3 +49,10 @@ CREATE TABLE publicidad (
     producto_id VARCHAR(36) NOT NULL,
     CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+
+INSERT INTO usuario (id,password,correo)
+VALUES (
+  '11111111-2222-3333-4444-555555555555',
+  '$2b$10$PvtPk2czfO7J0vdvGlqKJengZnL5wPkStZFdNbidd7UP6qOXSJcba',
+  'test@adbrain.com'
+);
