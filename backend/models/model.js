@@ -67,7 +67,7 @@ const Empresa = sequelize.define(
   "Empresa",
   {
     id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       primaryKey: true,
       autoIncrement: true,
       field: "id",
@@ -180,7 +180,7 @@ const Empresa = sequelize.define(
       },
     },
     usuario_id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       allowNull: false,
       field: "usuario_id",
       references: {
@@ -208,7 +208,7 @@ const Producto = sequelize.define(
   "Producto",
   {
     id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       primaryKey: true,
       autoIncrement: true,
       field: "id",
@@ -239,15 +239,6 @@ const Producto = sequelize.define(
         },
       },
     },
-    foto: {
-      type: DataTypes.BLOB, // BinaryField en Django
-      allowNull: true,
-      field: "foto",
-      get() {
-        const rawValue = this.getDataValue("foto");
-        return rawValue ? rawValue.toString("base64") : null;
-      },
-    },
     descripcion: {
       type: DataTypes.STRING(1000),
       allowNull: true,
@@ -260,7 +251,7 @@ const Producto = sequelize.define(
       },
     },
     empresa_id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       allowNull: false,
       field: "empresa_id",
       references: {
@@ -284,11 +275,47 @@ const Producto = sequelize.define(
   },
 );
 
+const Imagen = sequelize.define(
+  "Imagen",
+  {
+    id: {
+      type: DataTypes.STRING(36),
+      primaryKey: true,
+      field: "id",
+    },
+    foto: {
+      type: DataTypes.BLOB,
+      allowNull: false,
+      field: "foto",
+      get() {
+        const rawValue = this.getDataValue("foto");
+        return rawValue ? rawValue.toString("base64") : null;
+      },
+    },
+    producto_id: {
+      type: DataTypes.STRING(36),
+      allowNull: false,
+      field: "producto_id",
+      references: {
+        model: "producto",
+        key: "id",
+      },
+      validate: {
+        notNull: { msg: "El producto es requerido" },
+      },
+    },
+  },
+  {
+    tableName: "imagen",
+    timestamps: false,
+  },
+);
+
 const Publicidad = sequelize.define(
   "Publicidad",
   {
     id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       primaryKey: true,
       autoIncrement: true,
       field: "id",
@@ -308,7 +335,7 @@ const Publicidad = sequelize.define(
       field: "texto",
     },
     producto_id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.STRING(36),
       allowNull: false,
       field: "producto_id",
       references: {
@@ -317,6 +344,18 @@ const Publicidad = sequelize.define(
       },
       validate: {
         notNull: { msg: "El producto es requerido" },
+      },
+    },
+    foto_id: {
+      type: DataTypes.STRING(36),
+      allowNull: false,
+      field: "foto_id",
+      references: {
+        model: "imagen",
+        key: "id",
+      },
+      validate: {
+        notNull: { msg: "La imagen es requerida" },
       },
     },
   },
@@ -380,5 +419,6 @@ module.exports = {
   Usuario,
   Empresa,
   Producto,
+  Imagen,
   Publicidad,
 };
