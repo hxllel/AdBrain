@@ -53,7 +53,6 @@ function requireAuthAndRole(roles) {
 
 module.exports = {
   requireAuth,
-  requireRole,
   requireSelf,
   requireAuthAndRole,
 };
