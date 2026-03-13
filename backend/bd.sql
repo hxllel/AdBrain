@@ -53,7 +53,6 @@ CREATE TABLE publicidad (
     medio BYTEA,
     texto TEXT,
     producto_id VARCHAR(36) NOT NULL,
-<<<<<<< HEAD
     CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 
