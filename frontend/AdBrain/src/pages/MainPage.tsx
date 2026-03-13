@@ -1,17 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-<<<<<<< HEAD
-import "./MainPage.css"
-=======
 
-interface Empresa {
-    id: string;
-    nombre: string;
-    giro: string;
-    descripcion: string;
-    pais : string;
-}
->>>>>>> 8e421fcb3e3a4f45355a475d268a8835d2b23ebc
 
 export default function MainPage(){
 
@@ -27,13 +16,8 @@ export default function MainPage(){
     }, []);
 
     return(
-<<<<<<< HEAD
-        <div className="main-page-container">
-            <h1>Main Page</h1>
-=======
         <div>
-            <h1>Empresas registradas al usuario</h1>
->>>>>>> 8e421fcb3e3a4f45355a475d268a8835d2b23ebc
+            <h1>Main Page</h1>
 
             <div>
                 <Link to="/CrearEmpresa" className="btn-link">Crear Empresa</Link>
