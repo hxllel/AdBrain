@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-interface Empresa {
-    id: string;
-    nombre: string;
-    giro: string;
-    descripcion: string;
-    pais : string;
-}
 
 export default function MainPage(){
 
@@ -24,10 +17,10 @@ export default function MainPage(){
 
     return(
         <div>
-            <h1>Empresas registradas al usuario</h1>
+            <h1>Main Page</h1>
 
             <div>
-                <Link to = "/CrearEmpresa">Crear Empresa</Link>
+                <Link to="/CrearEmpresa" className="btn-link">Crear Empresa</Link>
             </div>
 
             <table>

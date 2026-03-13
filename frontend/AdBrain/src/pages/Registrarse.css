@@ -21,6 +21,7 @@
 
 .login-container{
   width:100%;
+  max-width: 300px; /* Limita el ancho máximo para pantallas grandes */
 }
 
 .login-header{
@@ -173,6 +174,7 @@
 @media (max-width:420px){
   .login-container{
     padding:0 6px;
+    max-width: none; /* En móviles, ocupa todo el ancho disponible */
   }
   .card{
     padding:1rem;

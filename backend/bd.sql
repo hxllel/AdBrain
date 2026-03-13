@@ -53,7 +53,17 @@ CREATE TABLE publicidad (
     medio BYTEA,
     texto TEXT,
     producto_id VARCHAR(36) NOT NULL,
+    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+
+INSERT INTO usuario (id,password,correo)
+VALUES (
+  '11111111-2222-3333-4444-555555555555',
+  '$2b$10$PvtPk2czfO7J0vdvGlqKJengZnL5wPkStZFdNbidd7UP6qOXSJcba',
+  'test@adbrain.com'
+=======
     foto_id VARCHAR(36),
     CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT fk_publicidad_imagen FOREIGN KEY (foto_id) REFERENCES imagen (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
+>>>>>>> 8e421fcb3e3a4f45355a475d268a8835d2b23ebc
 );
