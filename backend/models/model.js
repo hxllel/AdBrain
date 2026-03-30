@@ -292,6 +292,19 @@ const Imagen = sequelize.define(
         return rawValue ? rawValue.toString("base64") : null;
       },
     },
+    nombre: {
+      type: DataTypes.STRING(200),
+      allowNull: false,
+      field: "nombre",
+      validate: {
+        notNull: { msg: "El nombre es requerido" },
+        notEmpty: { msg: "El nombre no puede estar vacío" },
+        len: {
+          args: [1, 200],
+          msg: "El nombre debe tener entre 1 y 200 caracteres",
+        },
+      },
+    },
     producto_id: {
       type: DataTypes.STRING(36),
       allowNull: false,
