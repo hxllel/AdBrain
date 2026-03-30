@@ -136,6 +136,7 @@ module.exports = function (passport) {
             await Imagen.create({
               id: imagenId,
               producto_id: producto.id,
+              nombre: file.originalname,
               foto: imagenProcesada,
             });
 

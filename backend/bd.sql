@@ -1,5 +1,7 @@
 DROP TABLE IF EXISTS publicidad;
 
+DROP TABLE IF EXISTS imagen;
+
 DROP TABLE IF EXISTS producto;
 
 DROP TABLE IF EXISTS empresa;
@@ -43,7 +45,8 @@ CREATE TABLE producto (
 
 CREATE TABLE imagen (
     id VARCHAR(36) PRIMARY KEY,
-    foto LONGBLOB NOT NULL,
+    foto BYTEA NOT NULL,
+    nombre VARCHAR(200) NOT NULL,
     producto_id VARCHAR(36) NOT NULL,
     CONSTRAINT fk_imagen_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
