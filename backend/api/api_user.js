@@ -4,6 +4,7 @@ const fs = require("fs");
 const sharp = require("sharp");
 const { v4: uuidv4 } = require("uuid");
 const multer = require("multer");
+const pythonService = require("../services/pythonService");
 
 // Importar middlewares y modelos
 const { requireAuth } = require("../middleware/auth");
@@ -159,5 +160,76 @@ module.exports = function (passport) {
       }
     },
   );
+
+  router.post("/Procesar/:id", async (req, res) => {
+    const productoId = req.params.id;
+    console.log("Procesando producto con ID:", productoId);
+    try {
+      const producto = await Producto.findByPk(productoId);
+      const empresa = await Empresa.findByPk(producto.empresa_id);
+
+      const resultado = await pythonService.procesar({
+        giro: empresa.descripcion,
+        descripcion: producto.descripcion,
+        top_k: 5,
+        threshold: 0.0,
+      });
+
+      // Extraer solo las palabras clave del resultado
+      const palabrasClave = resultado.keywords.map((item) =>
+        item[0].toLowerCase(),
+      );
+      const imagenes = await Imagen.findAll({
+        include: {
+          model: Producto,
+          as: "producto",
+          where: { empresa_id: empresa.id },
+        },
+      });
+
+      // Limpiar nombre y buscar coincidencias con palabras clave
+      const imagenesProcesadas = imagenes.reduce((acc, img) => {
+        const nombreLimpio = img.nombre
+          .replace(/[\/\-_\.]+/g, " ") // reemplaza / - _ . por espacio
+          .replace(/\s+/g, " ") // colapsa espacios múltiples
+          .trim()
+          .toLowerCase();
+
+        const palabrasNombre = nombreLimpio.split(" ");
+
+        const coincidencias = palabrasClave.filter((palabra) =>
+          palabrasNombre.some(
+            (p) => p.includes(palabra) || palabra.includes(p),
+          ),
+        );
+
+        if (coincidencias.length > 0) {
+          acc.push({
+            id: img.id,
+            nombre: nombreLimpio,
+            coincidencias,
+            foto: img.foto.toString("base64"), // bytea → base64 para el frontend
+          });
+        }
+
+        return acc;
+      }, []);
+
+      console.log("Resultado del procesamiento:", resultado);
+      console.log("Imágenes con coincidencias:", imagenesProcesadas.length);
+
+      res.json({
+        success: true,
+        resultado,
+        imagenes: imagenesProcesadas,
+      });
+    } catch (err) {
+      console.error("Error al procesar producto:", err);
+      res.status(500).json({
+        success: false,
+        error: err.message,
+      });
+    }
+  });
   return router;
 };
