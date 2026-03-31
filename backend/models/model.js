@@ -427,6 +427,17 @@ Publicidad.belongsTo(Producto, {
   onDelete: "CASCADE",
 });
 
+Producto.hasMany(Imagen, {
+  foreignKey: "producto_id",
+  as: "imagenes",
+  onDelete: "CASCADE",
+});
+
+Imagen.belongsTo(Producto, {
+  foreignKey: "producto_id",
+  as: "producto",
+  onDelete: "CASCADE",
+});
 module.exports = {
   sequelize,
   Usuario,

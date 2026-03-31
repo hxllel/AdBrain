@@ -11,8 +11,20 @@ interface Producto {
     imagenes?: string[]; // Añadimos campo para imágenes
 }
 
+interface Procesado{
+    palabra: string;
+    score : number;
+}
+
 interface ImageFile extends File {
     preview?: string;
+}
+
+interface ImagenCoincidencia {
+    id: number;
+    nombre: string;
+    coincidencias: string[];
+    foto: string; // base64
 }
 
 export default function Productos() {
@@ -20,12 +32,13 @@ export default function Productos() {
     const [productos, setProductos] = useState<Producto[]>([]);
     const { id } = useParams();
     const [AddProduct, setAddProduct] = useState(false);
-    
+    const [Words, setWords] = useState(false);
+    const [procesados, setProcesados] = useState<Procesado[]>([]);
     // Estados para el formulario
     const [nombre, setNombre] = useState("");
     const [precio, setPrecio] = useState("");
     const [descripcion, setDescripcion] = useState("");
-    
+    const [imagenesCoincidentes, setImagenesCoincidentes] = useState<ImagenCoincidencia[]>([]);
     // Estados para imágenes
     const [imagenes, setImagenes] = useState<ImageFile[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
@@ -129,6 +142,34 @@ export default function Productos() {
         setAddProduct(false);
     };
 
+    const handleProcesarProducto = async (productoId: string) => {
+    try {
+        const response = await fetch(`${API}/Procesar/${productoId}`, {
+            method: "POST",
+            credentials: "include",
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            setWords(true);
+            const palabrasProcesadas: Procesado[] = data.resultado.keywords.map(
+                (item: [string, number]) => ({
+                    palabra: item[0],
+                    score: item[1],
+                })
+            );
+            setProcesados(palabrasProcesadas);
+            setImagenesCoincidentes(data.imagenes ?? []);
+        } else {
+            throw new Error("Error al procesar el producto");
+        }
+    } catch (error) {
+        console.error(error);
+        alert("Error al procesar el producto");
+    }
+};
+ 
     return (
         <div>
             <h1>Productos</h1>
@@ -154,26 +195,8 @@ export default function Productos() {
                                 <td>{producto.nombre}</td>
                                 <td>${producto.precio?.toFixed(2)}</td>
                                 <td>{producto.descripcion}</td>
-                                <td>
-                                    {producto.imagenes && producto.imagenes.length > 0 ? (
-                                        <div className="flex gap-1">
-                                            {producto.imagenes.slice(0, 3).map((img, idx) => (
-                                                <img 
-                                                    key={idx}
-                                                    src={`${API}${img}`}
-                                                    alt=""
-                                                    className="w-8 h-8 object-cover rounded"
-                                                />
-                                            ))}
-                                            {producto.imagenes.length > 3 && (
-                                                <span>+{producto.imagenes.length - 3}</span>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <span>Sin imágenes</span>
-                                    )}
-                                </td>
-                                <td></td>
+                                <td><button>Ver imagenes</button></td>
+                                <td><button>Editar</button><button>Borrar</button><button onClick={()=>handleProcesarProducto(producto.id)}>Procesar</button></td>
                             </tr>
                         ))
                     ) : (
@@ -296,6 +319,54 @@ export default function Productos() {
                     </form>
                 </div>
             </Modal>
+            
+            <Modal open={Words} onClose={() => setWords(false)}>
+    <div>
+        <h2 className="text-xl font-bold mb-4">Palabras Procesadas</h2>
+        {procesados.length > 0 ? (
+            <>
+                <p>Palabras procesadas: </p>
+                {procesados.map((p, index) => (
+                    <div key={index}>
+                        <p>{p.palabra} - Score: {p.score}</p>
+                    </div>
+                ))}
+            </>
+        ) : (
+            <p>No hay palabras procesadas</p>
+        )}
+    </div>
+
+    <div className="mt-6">
+        <h2 className="text-xl font-bold mb-4">Fotos con coincidencias</h2>
+        {imagenesCoincidentes.length > 0 ? (
+            <div className="grid grid-cols-3 gap-4">
+                {imagenesCoincidentes.map((img) => (
+                    <div key={img.id} className="flex flex-col gap-1">
+                        <img
+                            src={`data:image/jpeg;base64,${img.foto}`}
+                            alt={img.nombre}
+                            className="w-full h-32 object-cover rounded-lg border"
+                        />
+                        <p className="text-sm font-medium truncate">{img.nombre}</p>
+                        <div className="flex flex-wrap gap-1">
+                            {img.coincidencias.map((c, i) => (
+                                <span
+                                    key={i}
+                                    className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full"
+                                >
+                                    {c}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        ) : (
+            <p className="text-gray-500">Ninguna imagen coincide con las palabras clave</p>
+        )}
+    </div>
+</Modal>
         </div>
     );
 }
