@@ -1,0 +1,102 @@
+/* Styles for Productos.tsx */
+
+:root{
+  --bg: #F5FFFA;
+  --card: #ffffff;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-contrast: #ffffff;
+  --danger: #ef4444;
+  --border: #e6e9ef;
+  --shadow: rgba(0, 0, 0, 0.3);
+}
+
+.main-page-container{
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  background:var(--bg);
+  padding:1rem;
+  box-sizing:border-box;
+  overflow:auto;
+}
+
+.login-container{
+  width:90%;
+  max-width: 1920px;
+  margin:0 auto;
+  box-sizing: border-box;
+}
+
+.login-header{
+  text-align:center;
+  margin-bottom:1.5rem;
+  background: #eef2ff;
+  padding: 1rem 0;
+  border-radius: 8px;
+}
+
+.logo{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:56px;
+  height:56px;
+  border-radius:12px;
+  background:linear-gradient(135deg, #eef2ff, #c7d2fe);
+  margin:0 auto 0.5rem auto;
+}
+
+.title{
+  font-size:2rem;
+  font-weight:800;
+  margin:0.3rem 0 0;
+  color:#0f172a;
+  background: linear-gradient(45deg, #2563eb, #1e40af);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.subtitle{
+  margin-top:0.35rem;
+  font-size:0.875rem;
+  color:var(--muted);
+}
+
+.card{
+  background:var(--card);
+  border-radius:12px;
+  padding:1.5rem;
+  box-shadow:0 4px 6px -1px rgba(0,0,0,0.1),0 2px 4px -1px rgba(0,0,0,0.06);
+  color:#0f172a;
+}
+
+.btn-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0.75rem 1.5rem;
+  background:var(--primary);
+  color:var(--primary-contrast);
+  border-radius:8px;
+  text-decoration:none;
+  font-weight:600;
+  box-shadow:0 4px 8px var(--shadow);
+  transition:transform 0.2s, opacity 0.2s;
+}
+
+.btn-link:hover{
+  opacity:0.9;
+  transform:translateY(-2px);
+}
+
+table {
+  color: #0f172a;
+}
+
+table thead th {
+  color: #0f172a;
+}

@@ -1,13 +1,11 @@
+-- 1. Eliminación de tablas (Orden correcto por llaves foráneas)
 DROP TABLE IF EXISTS publicidad;
-
 DROP TABLE IF EXISTS imagen;
-
 DROP TABLE IF EXISTS producto;
-
 DROP TABLE IF EXISTS empresa;
-
 DROP TABLE IF EXISTS usuario;
 
+-- 2. Creación de tablas
 CREATE TABLE usuario (
     id VARCHAR(36) PRIMARY KEY,
     password VARCHAR(128) NOT NULL,
@@ -20,10 +18,10 @@ CREATE TABLE usuario (
 CREATE TABLE empresa (
     id VARCHAR(36) PRIMARY KEY,
     nombre VARCHAR(200) NOT NULL,
-    telefono_celular INTEGER NOT NULL,
+    telefono_celular BIGINT NOT NULL, -- Cambiado a BIGINT por longitud de números
     calle VARCHAR(250) NOT NULL,
     numero_exterior INTEGER NOT NULL,
-    numero_interior INTEGER NOT NULL,
+    numero_interior INTEGER, -- Eliminado NOT NULL por si no tienen número interior
     colonia VARCHAR(250) NOT NULL,
     municipio VARCHAR(250) NOT NULL,
     estado VARCHAR(150) NOT NULL,
@@ -56,17 +54,15 @@ CREATE TABLE publicidad (
     medio BYTEA,
     texto TEXT,
     producto_id VARCHAR(36) NOT NULL,
-    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+    foto_id VARCHAR(36),
+    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT fk_publicidad_imagen FOREIGN KEY (foto_id) REFERENCES imagen (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 );
 
-INSERT INTO usuario (id,password,correo)
+-- 3. Inserción de datos de prueba
+INSERT INTO usuario (id, password, correo)
 VALUES (
   '11111111-2222-3333-4444-555555555555',
   '$2b$10$PvtPk2czfO7J0vdvGlqKJengZnL5wPkStZFdNbidd7UP6qOXSJcba',
   'test@adbrain.com'
-=======
-    foto_id VARCHAR(36),
-    CONSTRAINT fk_publicidad_producto FOREIGN KEY (producto_id) REFERENCES producto (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT fk_publicidad_imagen FOREIGN KEY (foto_id) REFERENCES imagen (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
->>>>>>> 8e421fcb3e3a4f45355a475d268a8835d2b23ebc
 );

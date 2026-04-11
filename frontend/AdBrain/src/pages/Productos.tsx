@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import Modal from "./Modal";
+import "./Productos.css";
 
 interface Producto {
     id: string;
@@ -171,98 +172,153 @@ export default function Productos() {
 };
  
     return (
-        <div>
-            <h1>Productos</h1>
+        <>
+            <div className="main-page-container">
+                <div className="login-container">
+                <div className="login-header">
+                    <h1 className="title">Productos</h1>
+                    <p className="subtitle">Gestiona tus productos y sus características</p>
+                </div>
 
-            <button onClick={() => setAddProduct(true)}>
-                Agregar un producto
-            </button>
+                <div className="card">
+                    <div style={{ marginBottom: "1.5rem" }}>
+                        <button onClick={() => setAddProduct(true)} className="btn-link">
+                            + Agregar Producto
+                        </button>
+                    </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nombre</th>
-                        <th>Precio</th>
-                        <th>Descripción</th>
-                        <th>Imágenes</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {productos.length > 0 ? (
-                        productos.map((producto) => (
-                            <tr key={producto.id}>
-                                <td>{producto.nombre}</td>
-                                <td>${producto.precio?.toFixed(2)}</td>
-                                <td>{producto.descripcion}</td>
-                                <td><button>Ver imagenes</button></td>
-                                <td><button>Editar</button><button>Borrar</button><button onClick={()=>handleProcesarProducto(producto.id)}>Procesar</button></td>
+                    <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                        <thead>
+                            <tr style={{ borderBottom: "2px solid var(--border)" }}>
+                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Nombre</th>
+                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Precio</th>
+                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Descripción</th>
+                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Imágenes</th>
+                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Acciones</th>
                             </tr>
-                        ))
-                    ) : (
-                        <tr>
-                            <td colSpan={5}>No hay productos registrados</td>
-                        </tr>
-                    )}
-                </tbody>
-            </table>
+                        </thead>
+                        <tbody>
+                            {productos.length > 0 ? (
+                                productos.map((producto) => (
+                                    <tr key={producto.id} style={{ borderBottom: "1px solid var(--border)" }}>
+                                        <td style={{ padding: "1rem" }}>{producto.nombre}</td>
+                                        <td style={{ padding: "1rem" }}>${producto.precio?.toFixed(2)}</td>
+                                        <td style={{ padding: "1rem" }}>{producto.descripcion}</td>
+                                        <td style={{ padding: "1rem" }}>
+                                            <button style={{ padding: "0.5rem 1rem", background: "var(--primary)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", marginRight: "0.5rem" }}>Ver imágenes</button>
+                                        </td>
+                                        <td style={{ padding: "1rem" }}>
+                                            <button style={{ padding: "0.5rem 1rem", background: "var(--primary)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", marginRight: "0.5rem" }}>Editar</button>
+                                            <button style={{ padding: "0.5rem 1rem", background: "var(--danger)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", marginRight: "0.5rem" }}>Borrar</button>
+                                            <button onClick={()=>handleProcesarProducto(producto.id)} style={{ padding: "0.5rem 1rem", background: "var(--primary)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Procesar</button>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan={5} style={{ padding: "1rem", textAlign: "center", color: "var(--muted)" }}>No hay productos registrados</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
 
             <Modal open={AddProduct} onClose={handleCloseModal}>
-                <div className="p-4 max-w-2xl">
-                    <h2 className="text-xl font-bold mb-4">Agregar Producto</h2>
+                <div style={{ maxWidth: "600px" }}>
+                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a", marginTop: "0" }}>
+                        + Agregar Producto
+                    </h2>
                     
                     <form onSubmit={handleSubmit}>
-                        <div className="space-y-4">
-                            {/* Campos del formulario */}
+                        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                            {/* Nombre */}
                             <div>
-                                <label className="block mb-1">Nombre:</label>
+                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Nombre del producto:</label>
                                 <input
                                     type="text"
                                     value={nombre}
                                     onChange={(e) => setNombre(e.target.value)}
-                                    className="w-full p-2 border rounded"
+                                    style={{
+                                        width: "100%",
+                                        padding: "0.75rem",
+                                        border: "1px solid var(--border)",
+                                        borderRadius: "8px",
+                                        fontSize: "0.95rem",
+                                        boxSizing: "border-box",
+                                    }}
+                                    placeholder="Ej: Laptop Dell"
                                     required
                                 />
                             </div>
 
+                            {/* Precio */}
                             <div>
-                                <label className="block mb-1">Precio:</label>
+                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Precio ($):</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     value={precio}
                                     onChange={(e) => setPrecio(e.target.value)}
-                                    className="w-full p-2 border rounded"
+                                    style={{
+                                        width: "100%",
+                                        padding: "0.75rem",
+                                        border: "1px solid var(--border)",
+                                        borderRadius: "8px",
+                                        fontSize: "0.95rem",
+                                        boxSizing: "border-box",
+                                    }}
+                                    placeholder="0.00"
                                     required
                                 />
                             </div>
 
+                            {/* Descripción */}
                             <div>
-                                <label className="block mb-1">Descripción:</label>
+                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Descripción:</label>
                                 <textarea
                                     value={descripcion}
                                     onChange={(e) => setDescripcion(e.target.value)}
-                                    className="w-full p-2 border rounded"
+                                    style={{
+                                        width: "100%",
+                                        padding: "0.75rem",
+                                        border: "1px solid var(--border)",
+                                        borderRadius: "8px",
+                                        fontSize: "0.95rem",
+                                        boxSizing: "border-box",
+                                        fontFamily: "inherit",
+                                    }}
                                     rows={3}
+                                    placeholder="Describe tu producto de manera clara y detallada"
                                     required
                                 />
                             </div>
 
                             {/* Dropzone para imágenes */}
                             <div>
-                                <label className="block mb-1">Imágenes del producto:</label>
+                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Imágenes del producto:</label>
                                 <div
                                     {...getRootProps()}
-                                    className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors
-                                        ${isDragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'}`}
+                                    style={{
+                                        border: isDragActive ? "2px solid var(--primary)" : "2px dashed var(--border)",
+                                        borderRadius: "8px",
+                                        padding: "2rem",
+                                        textAlign: "center",
+                                        cursor: "pointer",
+                                        transition: "all 0.3s ease",
+                                        backgroundColor: isDragActive ? "rgba(37, 99, 235, 0.05)" : "transparent",
+                                    }}
                                 >
                                     <input {...getInputProps()} />
                                     {isDragActive ? (
-                                        <p>Suelta las imágenes aquí...</p>
+                                        <div>
+                                            <p style={{ margin: "0", color: "var(--primary)", fontWeight: "600" }}>📎 Suelta las imágenes aquí</p>
+                                        </div>
                                     ) : (
                                         <div>
-                                            <p>Arrastra imágenes o haz clic para seleccionar</p>
-                                            <p className="text-sm text-gray-500 mt-1">
+                                            <p style={{ margin: "0 0 0.5rem 0", color: "#0f172a", fontWeight: "600" }}>📷 Arrastra imágenes o haz clic para seleccionar</p>
+                                            <p style={{ margin: "0", fontSize: "0.85rem", color: "var(--muted)" }}>
                                                 Formatos: JPG, PNG, GIF, WEBP (Máx. 10MB por imagen)
                                             </p>
                                         </div>
@@ -270,24 +326,60 @@ export default function Productos() {
                                 </div>
                             </div>
 
-                            {/* Previews de imágenes */}
+                            {/* Previews de imágenes - Grid Responsive */}
                             {previews.length > 0 && (
                                 <div>
-                                    <h3 className="font-semibold mb-2">
+                                    <h3 style={{ fontSize: "0.95rem", fontWeight: "600", marginBottom: "1rem", color: "#0f172a" }}>
                                         Imágenes seleccionadas ({previews.length})
                                     </h3>
-                                    <div className="grid grid-cols-4 gap-2">
+                                    <div style={{
+                                        display: "grid",
+                                        gridTemplateColumns: previews.length === 1 ? "1fr" : previews.length === 2 ? "1fr 1fr" : "repeat(2, 1fr)",
+                                        gap: "1rem",
+                                    }}>
                                         {previews.map((preview, index) => (
-                                            <div key={index} className="relative group">
+                                            <div key={index} style={{
+                                                position: "relative",
+                                                borderRadius: "8px",
+                                                overflow: "hidden",
+                                                border: "1px solid var(--border)",
+                                                aspectRatio: "1 / 1",
+                                                minHeight: "250px",
+                                                backgroundColor: "#f5f5f5",
+                                            }}>
                                                 <img
                                                     src={preview}
                                                     alt={`Preview ${index + 1}`}
-                                                    className="w-full h-20 object-cover rounded-lg border"
+                                                    style={{
+                                                        width: "100%",
+                                                        height: "100%",
+                                                        objectFit: "cover",
+                                                    }}
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => eliminarImagen(index)}
-                                                    className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    style={{
+                                                        position: "absolute",
+                                                        top: "8px",
+                                                        right: "8px",
+                                                        background: "rgba(239, 68, 68, 0.9)",
+                                                        color: "white",
+                                                        border: "none",
+                                                        borderRadius: "50%",
+                                                        width: "28px",
+                                                        height: "28px",
+                                                        cursor: "pointer",
+                                                        fontSize: "1rem",
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                        opacity: "1",
+                                                        transition: "all 0.2s ease",
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        e.currentTarget.style.opacity = "1";
+                                                    }}
                                                 >
                                                     ✕
                                                 </button>
@@ -298,21 +390,51 @@ export default function Productos() {
                             )}
 
                             {/* Botones */}
-                            <div className="flex justify-end gap-2 pt-4">
+                            <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end", paddingTop: "1rem", borderTop: "1px solid var(--border)" }}>
                                 <button
                                     type="button"
                                     onClick={handleCloseModal}
-                                    className="px-4 py-2 text-gray-600 hover:text-gray-800 border rounded"
+                                    style={{
+                                        padding: "0.75rem 1.5rem",
+                                        background: "white",
+                                        color: "var(--muted)",
+                                        border: "1px solid var(--border)",
+                                        borderRadius: "8px",
+                                        cursor: "pointer",
+                                        fontWeight: "600",
+                                        transition: "all 0.2s ease",
+                                    }}
                                     disabled={subiendo}
+                                    onMouseEnter={(e) => {
+                                        if (!subiendo) e.currentTarget.style.backgroundColor = "#f5f5f5";
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.currentTarget.style.backgroundColor = "white";
+                                    }}
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300"
+                                    style={{
+                                        padding: "0.75rem 1.5rem",
+                                        background: subiendo ? "#ccc" : "var(--primary)",
+                                        color: "white",
+                                        border: "none",
+                                        borderRadius: "8px",
+                                        cursor: subiendo ? "not-allowed" : "pointer",
+                                        fontWeight: "600",
+                                        transition: "all 0.2s ease",
+                                    }}
                                     disabled={subiendo}
+                                    onMouseEnter={(e) => {
+                                        if (!subiendo) e.currentTarget.style.opacity = "0.9";
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.currentTarget.style.opacity = "1";
+                                    }}
                                 >
-                                    {subiendo ? 'Guardando...' : 'Agregar Producto'}
+                                    {subiendo ? '⏳ Guardando...' : '✓ Agregar Producto'}
                                 </button>
                             </div>
                         </div>
@@ -321,52 +443,82 @@ export default function Productos() {
             </Modal>
             
             <Modal open={Words} onClose={() => setWords(false)}>
-    <div>
-        <h2 className="text-xl font-bold mb-4">Palabras Procesadas</h2>
-        {procesados.length > 0 ? (
-            <>
-                <p>Palabras procesadas: </p>
-                {procesados.map((p, index) => (
-                    <div key={index}>
-                        <p>{p.palabra} - Score: {p.score}</p>
-                    </div>
-                ))}
-            </>
-        ) : (
-            <p>No hay palabras procesadas</p>
-        )}
-    </div>
+                <div style={{ maxWidth: "800px" }}>
+                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
+                        📊 Palabras Procesadas
+                    </h2>
+                    {procesados.length > 0 ? (
+                        <div style={{ marginBottom: "2rem" }}>
+                            <p style={{ color: "#0f172a", fontWeight: "600", marginBottom: "1rem" }}>Palabras clave encontradas:</p>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
+                                {procesados.map((p, index) => (
+                                    <div 
+                                        key={index}
+                                        style={{
+                                            background: "linear-gradient(135deg, #eef2ff, #c7d2fe)",
+                                            padding: "0.75rem 1rem",
+                                            borderRadius: "8px",
+                                            border: "1px solid #2563eb",
+                                        }}
+                                    >
+                                        <span style={{ color: "#0f172a", fontWeight: "600" }}>{p.palabra}</span>
+                                        <span style={{ color: "#2563eb", fontWeight: "700", marginLeft: "0.5rem" }}>
+                                            {(p.score * 100).toFixed(1)}%
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <p style={{ color: "#6b7280", fontStyle: "italic" }}>No hay palabras procesadas</p>
+                    )}
+                </div>
 
-    <div className="mt-6">
-        <h2 className="text-xl font-bold mb-4">Fotos con coincidencias</h2>
-        {imagenesCoincidentes.length > 0 ? (
-            <div className="grid grid-cols-3 gap-4">
-                {imagenesCoincidentes.map((img) => (
-                    <div key={img.id} className="flex flex-col gap-1">
-                        <img
-                            src={`data:image/jpeg;base64,${img.foto}`}
-                            alt={img.nombre}
-                            className="w-full h-32 object-cover rounded-lg border"
-                        />
-                        <p className="text-sm font-medium truncate">{img.nombre}</p>
-                        <div className="flex flex-wrap gap-1">
-                            {img.coincidencias.map((c, i) => (
-                                <span
-                                    key={i}
-                                    className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full"
-                                >
-                                    {c}
-                                </span>
+                <div style={{ marginTop: "2rem", paddingTop: "2rem", borderTop: "2px solid #e6e9ef" }}>
+                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
+                        🖼️ Imágenes con coincidencias
+                    </h2>
+                    {imagenesCoincidentes.length > 0 ? (
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
+                            {imagenesCoincidentes.map((img) => (
+                                <div key={img.id} style={{ borderRadius: "8px", overflow: "hidden", border: "1px solid #e6e9ef" }}>
+                                    <img
+                                        src={`data:image/jpeg;base64,${img.foto}`}
+                                        alt={img.nombre}
+                                        style={{ width: "100%", height: "280px", objectFit: "cover" }}
+                                    />
+                                    <div style={{ padding: "1rem", background: "white" }}>
+                                        <p style={{ color: "#0f172a", fontWeight: "600", margin: "0 0 0.75rem 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                            {img.nombre}
+                                        </p>
+                                        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                                            {img.coincidencias.map((c, i) => (
+                                                <span
+                                                    key={i}
+                                                    style={{
+                                                        fontSize: "0.75rem",
+                                                        background: "#dbeafe",
+                                                        color: "#1e40af",
+                                                        padding: "0.25rem 0.75rem",
+                                                        borderRadius: "12px",
+                                                        fontWeight: "500",
+                                                    }}
+                                                >
+                                                    {c}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
                             ))}
                         </div>
-                    </div>
-                ))}
-            </div>
-        ) : (
-            <p className="text-gray-500">Ninguna imagen coincide con las palabras clave</p>
-        )}
-    </div>
-</Modal>
-        </div>
+                    ) : (
+                        <p style={{ color: "#6b7280", fontStyle: "italic", textAlign: "center" }}>
+                            Ninguna imagen coincide con las palabras clave
+                        </p>
+                    )}
+                </div>
+            </Modal>
+        </>
     );
 }
