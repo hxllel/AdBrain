@@ -2,6 +2,7 @@ from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
 import re
+import random
 
 model = SentenceTransformer("all-MiniLM-L6-v2")
 
@@ -62,3 +63,113 @@ def keyword_weights(x: str, y: str, top_k: int = 10, threshold: float = 0.0) -> 
         reverse=True,
     )
     return ranked[:top_k]
+
+def elegir_varias_palabras(palabras, n=2):
+    words = [w for w, _ in palabras]
+    weights = np.array([s for _, s in palabras])
+    weights = weights / weights.sum()
+
+    seleccion = random.choices(words, weights=weights, k=n)
+    return " y ".join(set(seleccion))  # evita duplicados
+
+
+def frases(palabras):
+    
+    atributos = [
+    "especial", "único", "perfecto", "ideal", "irresistible",
+    "auténtico", "diferente", "inolvidable"
+    ]
+
+    momentos = [
+    "hoy", "ahora", "en este momento", "cuando quieras",
+    "en cualquier ocasión"
+    ]
+
+    resultados = [
+    "marcar la diferencia", "sorprender", "destacar",
+    "hacerlo memorable", "dejar huella"
+    ]
+
+    acciones = [
+    "elige", "descubre", "consigue", "encuentra", "lleva contigo"
+    ]
+
+# FRASES PRINCIPALES 1
+    principal_1 = [
+    "Haz de cada detalle algo {atributo} con {objeto}",
+    "Convierte cualquier momento en algo {atributo} con {objeto}",
+    "Encuentra eso que lo hace {atributo} con {objeto}",
+    "Dale un toque {atributo} a tu día con {objeto}",
+    "Lo que necesitas para algo {atributo} es {objeto}",
+    "Pequeños detalles, grandes cosas {atributo} con {objeto}",
+    "Eleva lo cotidiano a algo {atributo} con {objeto}",
+    "Un toque {atributo} para cada ocasión con {objeto}"
+    ]
+
+    # FRASES PRINCIPALES 2
+    principal_2 = [
+    "perfecto para {resultado}",
+    "pensado para {resultado}",
+    "hecho para {resultado}",
+    "ideal para {resultado}",
+    "listo para {resultado}",
+    "diseñado para {resultado}",
+    "creado para {resultado}"
+    ]
+
+    # FRASES PRINCIPALES 3
+    principal_3 = [
+    "Transforma tu experiencia con {objeto}",
+    "La calidad que mereces en {objeto}",
+    "Eso que siempre buscaste es {objeto}",
+    "Innova con {objeto}, destaca del resto",
+    "Tu mejor versión comienza con {objeto}",
+    "Lujo accesible, descúbrelo en {objeto}",
+    "Cambia tu perspectiva con {objeto}",
+    "Vive diferente, elige {objeto}",
+    "Donde la calidad y el estilo se encuentran en {objeto}",
+    "Redescubre lo que amas con {objeto}",
+    "El secreto del éxito está en {objeto}",
+    "Máxima satisfacción garantizada con {objeto}",
+    "Revoluciona tu rutina con {objeto}",
+    "Belleza en cada detalle de {objeto}",
+    "La inversión perfecta es {objeto}"
+    ]
+
+    # FOOTERS (más tipo call-to-action)
+    footers = [
+    "Hazlo tuyo {momento} con {objeto}",
+    "Es momento de {accion} con {objeto}",
+    "No esperes más",
+    "Haz que pase {momento} con {objeto}",
+    "Atrévete a {accion} con {objeto}",
+    "Empieza {momento} con {objeto}",
+    "Dale ese toque hoy"
+    ]
+    p1 = random.choice(principal_1)
+    p2 = random.choice(principal_2)
+    p3 = random.choice(principal_3)
+    f = random.choice(footers)
+    objeto = elegir_varias_palabras(palabras, n=2)
+
+    frase = [
+        p1.format(
+            atributo=random.choice(atributos),
+            objeto=objeto
+        ),
+        p2.format(
+            resultado=random.choice(resultados),
+            objeto=objeto
+        ),
+        p3.format(
+            objeto=objeto
+        ),
+        f.format(
+            momento=random.choice(momentos),
+            accion=random.choice(acciones),
+            objeto=objeto
+        )
+    ]
+
+    print("Frase generada:", frase)
+    return frase
