@@ -2,8 +2,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS 
 import traceback 
 import json 
-from algoritmo import keyword_weights
-from algoritmo import frases
+from algoritmo import keyword_weights, ejecutar
 
 app = Flask(__name__)
 
@@ -23,8 +22,10 @@ def keywords():
         threshold = float(data.get("threshold", 0.0))
 
         keywords = keyword_weights(giro, descripcion, top_k=top_k, threshold=threshold)
-        f = frases(keywords)
-        return jsonify({"keywords": keywords, "frases": f}), 200
+        print(ejecutar(giro, descripcion))
+        
+        return jsonify({"keywords": keywords}), 200
+    
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
