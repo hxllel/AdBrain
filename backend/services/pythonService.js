@@ -9,9 +9,9 @@ class PythonService {
     });
   }
 
-  async procesar(data) {
+  async procesar(data, frases) {
     try {
-      const response = await this.client.post("/keywords", data);
+      const response = await this.client.post("/keywords", data, frases);
       return response.data;
     } catch (error) {
       console.error(

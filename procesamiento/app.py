@@ -2,7 +2,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS 
 import traceback 
 import json 
-from algoritmo import keyword_weights, generador_markov
+from algoritmo import keyword_weights, generador_markov, generar_batch
 
 app = Flask(__name__)
 
@@ -22,9 +22,13 @@ def keywords():
         threshold = float(data.get("threshold", 0.0))
 
         keywords = keyword_weights(giro, descripcion, top_k=top_k, threshold=threshold)
-        print(generador_markov(giro, descripcion))
+        frases= generar_batch(giro, descripcion, 3)
+
+        print(frases[0])
+        print(frases[1])
+        print(frases[2])
         
-        return jsonify({"keywords": keywords}), 200
+        return jsonify({"keywords": keywords, "frases" : frases}), 200
     
     except Exception as e:
         traceback.print_exc()
