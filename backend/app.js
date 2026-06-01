@@ -48,6 +48,12 @@ app.use(passport.session());
 const PORT = process.env.PORT || 3000;
 app.set("port", PORT);
 
+// Logger para debug
+app.use((req, res, next) => {
+  console.log(`${req.method} ${req.path}`);
+  next();
+});
+
 // 6. Rutas
 app.use("/", rutamain);
 
