@@ -9,9 +9,9 @@ class PythonService {
     });
   }
 
-  async procesar(data, frases) {
+  async procesar(data) {
     try {
-      const response = await this.client.post("/keywords", data, frases);
+      const response = await this.client.post("/keywords", data);
       return response.data;
     } catch (error) {
       console.error(
@@ -20,8 +20,29 @@ class PythonService {
       );
       if (error.response) {
         console.error("Respuesta del servicio:", error.response.data);
+      } else {
+        console.error("No se recibió respuesta del servicio de Python.");
       }
       throw error;
+    }
+  }
+
+  async procesarImagen(imageData, texto) {
+    try {
+      const response = await this.client.post("/generate-image", {
+        imagen: imageData,
+        texto,
+      });
+      return response.data;
+    } catch (err) {
+      console.error(
+        "Error al procesar imagen con el servicio de Python:",
+        err.message,
+      );
+      if (err.response) {
+        console.error("Respuesta del servicio de Python:", err.response.data);
+      }
+      throw err;
     }
   }
 

@@ -161,16 +161,57 @@ module.exports = function (passport) {
 
   router.post("/Procesar/:id", async (req, res) => {
     const productoId = req.params.id;
-    console.log("Procesando producto con ID:", productoId);
+    const {
+      include_address = false,
+      include_phone = false,
+      design_idea = "",
+    } = req.body || {};
+    console.log("Procesando producto con ID:", productoId, {
+      include_address,
+      include_phone,
+      design_idea,
+    });
     try {
       const producto = await Producto.findByPk(productoId);
       const empresa = await Empresa.findByPk(producto.empresa_id);
+
+      // Construir dirección legible a partir de campos de la empresa
+      const addressParts = [];
+      if (empresa.calle) addressParts.push(empresa.calle);
+      if (empresa.numero_exterior)
+        addressParts.push(String(empresa.numero_exterior));
+      if (empresa.numero_interior)
+        addressParts.push(String(empresa.numero_interior));
+      if (empresa.colonia) addressParts.push(empresa.colonia);
+      if (empresa.municipio) addressParts.push(empresa.municipio);
+      if (empresa.estado) addressParts.push(empresa.estado);
+      if (empresa.pais) addressParts.push(empresa.pais);
+      const addressStr = addressParts.filter(Boolean).join(", ");
+
+      // Intentar obtener teléfono del usuario, fallback a teléfono de la empresa
+      let phoneStr = null;
+      try {
+        const usuario = await Usuario.findByPk(req.user.id);
+        phoneStr =
+          usuario?.telefono ||
+          usuario?.telefono_celular ||
+          usuario?.phone ||
+          empresa?.telefono_celular ||
+          null;
+      } catch (e) {
+        phoneStr = empresa?.telefono_celular || null;
+      }
 
       const resultado = await pythonService.procesar({
         giro: empresa.descripcion,
         descripcion: producto.descripcion,
         top_k: 5,
         threshold: 0.0,
+        include_address: !!include_address,
+        include_phone: !!include_phone,
+        design_idea: design_idea || null,
+        address: include_address ? addressStr : null,
+        phone: include_phone ? phoneStr : null,
       });
 
       // Extraer solo las palabras clave del resultado
@@ -186,7 +227,7 @@ module.exports = function (passport) {
       });
 
       // Limpiar nombre y buscar coincidencias con palabras clave
-      const imagenesProcesadas = imagenes.reduce((acc, img) => {
+      const imagenesCoincidentes = imagenes.reduce((acc, img) => {
         const nombreLimpio = img.nombre
           .replace(/[\/\-_\.]+/g, " ") // reemplaza / - _ . por espacio
           .replace(/\s+/g, " ") // colapsa espacios múltiples
@@ -214,12 +255,29 @@ module.exports = function (passport) {
       }, []);
 
       console.log("Resultado del procesamiento:", resultado);
-      console.log("Imágenes con coincidencias:", imagenesProcesadas.length);
+      console.log("Imágenes con coincidencias:", imagenesCoincidentes.length);
+
+      let imagenGenerada = null;
+      if (imagenesCoincidentes.length > 0) {
+        const imagenGeneradaData = await pythonService.procesarImagen(
+          imagenesCoincidentes[0].foto,
+          {
+            frases: resultado.frases ?? [],
+            design_idea: design_idea || null,
+            address: include_address ? addressStr : null,
+            phone: include_phone ? phoneStr : null,
+            include_address: !!include_address,
+            include_phone: !!include_phone,
+          },
+        );
+        imagenGenerada = imagenGeneradaData?.imagen_generada ?? null;
+      }
 
       res.json({
         success: true,
         resultado,
-        imagenes: imagenesProcesadas,
+        imagenes_coincidencias: imagenesCoincidentes,
+        imagen_generada: imagenGenerada,
       });
     } catch (err) {
       console.error("Error al procesar producto:", err);
@@ -239,15 +297,22 @@ module.exports = function (passport) {
       const empresa = await Empresa.findByPk(empresaId);
 
       if (!empresa) {
-        return res.status(404).json({ success: false, error: "Empresa no encontrada" });
+        return res
+          .status(404)
+          .json({ success: false, error: "Empresa no encontrada" });
       }
 
       if (empresa.usuario_id !== userId) {
-        return res.status(403).json({ success: false, error: "No tienes permiso para eliminar esta empresa" });
+        return res.status(403).json({
+          success: false,
+          error: "No tienes permiso para eliminar esta empresa",
+        });
       }
 
       // Eliminar productos asociados y sus imágenes
-      const productos = await Producto.findAll({ where: { empresa_id: empresaId } });
+      const productos = await Producto.findAll({
+        where: { empresa_id: empresaId },
+      });
       for (const producto of productos) {
         await Imagen.destroy({ where: { producto_id: producto.id } });
       }
@@ -259,7 +324,9 @@ module.exports = function (passport) {
       res.json({ success: true, message: "Empresa eliminada exitosamente" });
     } catch (err) {
       console.error("Error al eliminar empresa:", err);
-      res.status(500).json({ success: false, error: "Error al eliminar empresa" });
+      res
+        .status(500)
+        .json({ success: false, error: "Error al eliminar empresa" });
     }
   });
 
@@ -267,17 +334,34 @@ module.exports = function (passport) {
   router.put("/Empresa/:id", async (req, res) => {
     const empresaId = req.params.id;
     const userId = req.user.id;
-    const { nombre, telefono_celular, calle, numero_exterior, numero_interior, colonia, municipio, estado, pais, giro, descripcion } = req.body;
+    const {
+      nombre,
+      telefono_celular,
+      calle,
+      numero_exterior,
+      numero_interior,
+      colonia,
+      municipio,
+      estado,
+      pais,
+      giro,
+      descripcion,
+    } = req.body;
 
     try {
       const empresa = await Empresa.findByPk(empresaId);
 
       if (!empresa) {
-        return res.status(404).json({ success: false, error: "Empresa no encontrada" });
+        return res
+          .status(404)
+          .json({ success: false, error: "Empresa no encontrada" });
       }
 
       if (empresa.usuario_id !== userId) {
-        return res.status(403).json({ success: false, error: "No tienes permiso para editar esta empresa" });
+        return res.status(403).json({
+          success: false,
+          error: "No tienes permiso para editar esta empresa",
+        });
       }
 
       await empresa.update({
@@ -291,13 +375,19 @@ module.exports = function (passport) {
         estado,
         pais,
         giro,
-        descripcion
+        descripcion,
       });
 
-      res.json({ success: true, message: "Empresa actualizada exitosamente", empresa });
+      res.json({
+        success: true,
+        message: "Empresa actualizada exitosamente",
+        empresa,
+      });
     } catch (err) {
       console.error("Error al actualizar empresa:", err);
-      res.status(500).json({ success: false, error: "Error al actualizar empresa" });
+      res
+        .status(500)
+        .json({ success: false, error: "Error al actualizar empresa" });
     }
   });
 
@@ -305,7 +395,7 @@ module.exports = function (passport) {
   router.delete("/Producto/:id", async (req, res) => {
     const productoId = req.params.id;
     const userId = req.user.id;
-    
+
     console.log("DELETE /Producto/:id LLAMADO");
     console.log("productoId:", productoId);
     console.log("userId:", userId);
@@ -315,13 +405,18 @@ module.exports = function (passport) {
       const producto = await Producto.findByPk(productoId);
 
       if (!producto) {
-        return res.status(404).json({ success: false, error: "Producto no encontrado" });
+        return res
+          .status(404)
+          .json({ success: false, error: "Producto no encontrado" });
       }
 
       // Verificar que el usuario es el dueño de la empresa
       const empresa = await Empresa.findByPk(producto.empresa_id);
       if (empresa.usuario_id !== userId) {
-        return res.status(403).json({ success: false, error: "No tienes permiso para eliminar este producto" });
+        return res.status(403).json({
+          success: false,
+          error: "No tienes permiso para eliminar este producto",
+        });
       }
 
       // Eliminar imágenes asociadas
@@ -333,63 +428,82 @@ module.exports = function (passport) {
       res.json({ success: true, message: "Producto eliminado exitosamente" });
     } catch (err) {
       console.error("Error al eliminar producto:", err);
-      res.status(500).json({ success: false, error: "Error al eliminar producto" });
+      res
+        .status(500)
+        .json({ success: false, error: "Error al eliminar producto" });
     }
   });
 
   // Ruta para editar un producto
-  router.put("/Producto/:id", upload.array("imagenes", 10), async (req, res) => {
-    const productoId = req.params.id;
-    const userId = req.user.id;
-    const { nombre, precio, descripcion } = req.body;
-    const files = req.files;
+  router.put(
+    "/Producto/:id",
+    upload.array("imagenes", 10),
+    async (req, res) => {
+      const productoId = req.params.id;
+      const userId = req.user.id;
+      const { nombre, precio, descripcion } = req.body;
+      const files = req.files;
 
-    try {
-      const producto = await Producto.findByPk(productoId);
+      try {
+        const producto = await Producto.findByPk(productoId);
 
-      if (!producto) {
-        return res.status(404).json({ success: false, error: "Producto no encontrado" });
-      }
+        if (!producto) {
+          return res
+            .status(404)
+            .json({ success: false, error: "Producto no encontrado" });
+        }
 
-      // Verificar que el usuario es el dueño de la empresa
-      const empresa = await Empresa.findByPk(producto.empresa_id);
-      if (empresa.usuario_id !== userId) {
-        return res.status(403).json({ success: false, error: "No tienes permiso para editar este producto" });
-      }
-
-      // Actualizar datos del producto
-      await producto.update({
-        nombre,
-        precio,
-        descripcion
-      });
-
-      // Si hay nuevas imágenes, procesarlas
-      if (files && files.length > 0) {
-        for (const file of files) {
-          const imagenProcesada = await sharp(file.buffer)
-            .resize(1200, 1200, {
-              fit: "inside",
-              withoutEnlargement: true,
-            })
-            .jpeg({ quality: 80 })
-            .toBuffer();
-
-          await Imagen.create({
-            id: uuidv4(),
-            producto_id: producto.id,
-            nombre: file.originalname,
-            foto: imagenProcesada,
+        // Verificar que el usuario es el dueño de la empresa
+        const empresa = await Empresa.findByPk(producto.empresa_id);
+        if (empresa.usuario_id !== userId) {
+          return res.status(403).json({
+            success: false,
+            error: "No tienes permiso para editar este producto",
           });
         }
-      }
 
-      res.json({ success: true, message: "Producto actualizado exitosamente", producto });
-    } catch (err) {
-      console.error("Error al actualizar producto:", err);
-      res.status(500).json({ success: false, error: "Error al actualizar producto" });
-    }
-  });
+        // Actualizar datos del producto
+        await producto.update({
+          nombre,
+          precio,
+          descripcion,
+        });
+
+        // Si hay nuevas imágenes, procesarlas
+        if (files && files.length > 0) {
+          for (const file of files) {
+            const imagenProcesada = await sharp(file.buffer)
+              .resize(1200, 1200, {
+                fit: "inside",
+                withoutEnlargement: true,
+              })
+              .jpeg({ quality: 80 })
+              .toBuffer();
+
+            await Imagen.create({
+              id: uuidv4(),
+              producto_id: producto.id,
+              nombre: file.originalname,
+              foto: imagenProcesada,
+            });
+          }
+        }
+
+        res.json({
+          success: true,
+          message: "Producto actualizado exitosamente",
+          producto,
+        });
+      } catch (err) {
+        console.error("Error al actualizar producto:", err);
+        res
+          .status(500)
+          .json({ success: false, error: "Error al actualizar producto" });
+      }
+    },
+  );
 
   return router;
 };
+
+function generarImagen(imagen, texto) {}

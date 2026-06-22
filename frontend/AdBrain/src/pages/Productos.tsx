@@ -22,7 +22,7 @@ interface ImageFile extends File {
 }
 
 interface ImagenCoincidencia {
-    id: number;
+    id: string;
     nombre: string;
     coincidencias: string[];
     foto: string; // base64
@@ -35,7 +35,14 @@ export default function Productos() {
     const [AddProduct, setAddProduct] = useState(false);
     const [Words, setWords] = useState(false);
     const [procesados, setProcesados] = useState<Procesado[]>([]);
-    const [frasesMkt, setFrasesMkt] = useState<string[]>([]);
+    const [frasesGeneradas, setFrasesGeneradas] = useState<string[]>([]);
+    const [imagenGenerada, setImagenGenerada] = useState<string | null>(null);
+    // Estados para el modal de opciones de procesamiento
+    const [procesarModalOpen, setProcesarModalOpen] = useState(false);
+    const [procesarTargetId, setProcesarTargetId] = useState<string | null>(null);
+    const [incluyeDireccion, setIncluyeDireccion] = useState(false);
+    const [incluyeTelefono, setIncluyeTelefono] = useState(false);
+    const [ideaDiseno, setIdeaDiseno] = useState("");
     // Estados para el formulario
     const [nombre, setNombre] = useState("");
     const [precio, setPrecio] = useState("");
@@ -281,10 +288,31 @@ export default function Productos() {
     };
 
     const handleProcesarProducto = async (productoId: string) => {
+        // Abrir modal con opciones antes de procesar
+        setImagenGenerada(null);
+        setImagenesCoincidentes([]);
+        setProcesarTargetId(productoId);
+        setIncluyeDireccion(false);
+        setIncluyeTelefono(false);
+        setIdeaDiseno("");
+        setProcesarModalOpen(true);
+    };
+
+    const submitProcesarOptions = async () => {
+        setProcesarModalOpen(false);
+        if (!procesarTargetId) return;
+        setImagenGenerada(null);
+        setImagenesCoincidentes([]);
         try {
-            const response = await fetch(`${API}/Procesar/${productoId}`, {
+            const response = await fetch(`${API}/Procesar/${procesarTargetId}`, {
                 method: "POST",
                 credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    include_address: incluyeDireccion,
+                    include_phone: incluyeTelefono,
+                    design_idea: ideaDiseno,
+                }),
             });
 
             const data = await response.json();
@@ -298,14 +326,20 @@ export default function Productos() {
                     })
                 );
                 setProcesados(palabrasProcesadas);
-                setFrasesMkt(data.resultado.frases ?? []);
-                setImagenesCoincidentes(data.imagenes ?? []);
+                setFrasesGeneradas(data.resultado.frases ?? []);
+                setImagenesCoincidentes(data.imagenes_coincidencias ?? []);
+                setImagenGenerada(data.imagen_generada ?? null);
             } else {
-                throw new Error("Error al procesar el producto");
+                throw new Error("Error al procesar el producto" + (data.error ? `: ${data.error}` : ""));
             }
         } catch (error) {
             console.error(error);
-            alert("Error al procesar el producto");
+            alert("Error al procesar el producto" + (error instanceof Error ? `: ${error.message}` : ""));
+        } finally {
+            setProcesarTargetId(null);
+            setIncluyeDireccion(false);
+            setIncluyeTelefono(false);
+            setIdeaDiseno("");
         }
     };
  
@@ -786,6 +820,35 @@ export default function Productos() {
                 </div>
             </Modal>
             
+            <Modal open={procesarModalOpen} onClose={() => setProcesarModalOpen(false)}>
+                <div style={{ maxWidth: "600px", background: "white", padding: "1.25rem 1.5rem", borderRadius: "12px", boxShadow: "0 10px 30px rgba(2,6,23,0.08)", color: "#0f172a" }}>
+                    <h2 style={{ fontSize: "1.25rem", fontWeight: "800", marginBottom: "0.75rem" }}>Opciones de procesamiento</h2>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                        <div>
+                            <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1rem", fontWeight: 700 }}>Opciones (Sí / No)</h3>
+                            <label style={{ display: "block", marginBottom: "0.5rem", color: "#0f172a" }}>
+                                <input type="checkbox" checked={incluyeDireccion} onChange={(e) => setIncluyeDireccion(e.target.checked)} style={{ marginRight: "0.5rem" }} />
+                                ¿Quiere que se añada la dirección registrada al anuncio?
+                            </label>
+                            <label style={{ display: "block", color: "#0f172a" }}>
+                                <input type="checkbox" checked={incluyeTelefono} onChange={(e) => setIncluyeTelefono(e.target.checked)} style={{ marginRight: "0.5rem" }} />
+                                ¿Quieres que se añada el número de teléfono registrado del usuario?
+                            </label>
+                        </div>
+
+                        <div>
+                            <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1rem", fontWeight: 700 }}>¿Tiene alguna idea del diseño en mente para el anuncio? (opcional)</h3>
+                            <textarea value={ideaDiseno} onChange={(e) => setIdeaDiseno(e.target.value)} placeholder="Sé específico: colores, estilo, disposición del texto, elementos a destacar..." style={{ width: "100%", minHeight: "120px", padding: "0.75rem", borderRadius: "8px", border: "1px solid var(--border)", boxSizing: "border-box", fontFamily: "inherit", background: "#fff", color: "#0f172a" }} />
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", paddingTop: "0.5rem" }}>
+                            <button onClick={() => setProcesarModalOpen(false)} style={{ padding: "0.6rem 1rem", borderRadius: "8px", border: "1px solid var(--border)", background: "white", color: "var(--muted)" }}>Cancelar</button>
+                            <button onClick={submitProcesarOptions} style={{ padding: "0.6rem 1rem", borderRadius: "8px", background: "var(--primary)", color: "white", border: "none" }}>Procesar</button>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
+
             <Modal open={Words} onClose={() => setWords(false)}>
                 <div style={{ maxWidth: "800px" }}>
                     <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
@@ -820,11 +883,11 @@ export default function Productos() {
 
                 <div style={{ marginTop: "2rem", paddingTop: "2rem", borderTop: "2px solid #e6e9ef" }}>
                     <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
-                        Frases de Marketing Generadas
+                        Frases generadas
                     </h2>
-                    {frasesMkt.length > 0 ? (
+                    {frasesGeneradas.length > 0 ? (
                         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                            {frasesMkt.map((frase, index) => (
+                            {frasesGeneradas.map((frase, index) => (
                                 <div
                                     key={index}
                                     style={{
@@ -848,8 +911,30 @@ export default function Productos() {
 
                 <div style={{ marginTop: "2rem", paddingTop: "2rem", borderTop: "2px solid #e6e9ef" }}>
                     <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
-                        🖼️ Imágenes con coincidencias
+                        🖼️ Imagen generada y coincidencias
                     </h2>
+                    {imagenGenerada ? (
+                        <div style={{ marginBottom: "1.5rem" }}>
+                            <h3 style={{ margin: "0 0 0.75rem 0", color: "#0f172a", fontWeight: "700" }}>
+                                Imagen generada por el backend
+                            </h3>
+                            <div style={{ borderRadius: "12px", overflow: "hidden", border: "1px solid #e6e9ef", background: "white" }}>
+                                <img
+                                    src={imagenGenerada}
+                                    alt="Imagen generada"
+                                    style={{ width: "100%", height: "360px", objectFit: "contain", background: "#f5f5f5" }}
+                                />
+                            </div>
+                            <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                                <a href={imagenGenerada || "#"} download={`anuncio_${Date.now()}.png`} style={{ padding: "0.5rem 0.75rem", background: "#0f172a", color: "white", borderRadius: "8px", textDecoration: "none", fontWeight: 700 }}>Descargar imagen</a>
+                            </div>
+                        </div>
+                    ) : (
+                        <p style={{ color: "#6b7280", fontStyle: "italic", marginBottom: "1rem" }}>
+                            No se generó ninguna imagen publicitaria.
+                        </p>
+                    )}
+
                     {imagenesCoincidentes.length > 0 ? (
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
                             {imagenesCoincidentes.map((img) => (
