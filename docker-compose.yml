@@ -1,0 +1,105 @@
+# AdBrain en Docker:   cp .env.example .env   (y completa los valores)
+#                      docker compose up -d --build
+# App en http://localhost:8080
+#
+# Subir las imágenes a un registro (Docker Hub, GHCR…):
+#   REGISTRY=tuusuario TAG=1.0.0 docker compose build
+#   REGISTRY=tuusuario TAG=1.0.0 docker compose push
+
+name: adbrain
+
+# Una sola versión de Node para frontend y backend (igual que .nvmrc y "engines")
+x-node-build-args: &node_args
+  NODE_VERSION: ${NODE_VERSION:-24}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adbrain
+      POSTGRES_USER: adbrain
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Solo se ejecuta la primera vez (volumen vacío)
+      - ./backend/bd.sql:/docker-entrypoint-initdb.d/01-esquema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adbrain -d adbrain"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  procesamiento:
+    build: ./procesamiento
+    image: ${REGISTRY:-adbrain}/adbrain-agentes:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN:?Define PIPELINE_TOKEN en .env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ANALYST_MODEL: ${ANALYST_MODEL:-openai:gpt-6-luna}
+      COPY_MODEL: ${COPY_MODEL:-openai:gpt-6-luna}
+      CRITIC_MODEL: ${CRITIC_MODEL:-openai:gpt-6-luna}
+      ART_MODEL: ${ART_MODEL:-openai:gpt-6-luna}
+      REVIEW_MODEL: ${REVIEW_MODEL:-openai:gpt-6-luna}
+      IMAGE_MODEL: ${IMAGE_MODEL:-gemini-3-pro-image}
+    # Sin "ports": solo el backend puede llamarlo, dentro de la red de Docker
+
+  backend:
+    build:
+      context: ./backend
+      args: *node_args
+    image: ${REGISTRY:-adbrain}/adbrain-backend:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      procesamiento:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env (mínimo 32 caracteres)}
+      FRONTEND_ORIGIN: ${PUBLIC_URL:-http://localhost:8080}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: adbrain
+      DB_USER: adbrain
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_DIALECT: postgres
+      PYTHON_SERVICE_URL: http://procesamiento:5000
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+      TRUST_PROXY: 1
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      # Redes sociales (Instagram / Facebook)
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v24.0}
+      META_GRAPH_URL: ${META_GRAPH_URL:-}
+      META_OAUTH_URL: ${META_OAUTH_URL:-}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?Define TOKEN_ENCRYPTION_KEY en .env (openssl rand -hex 32)}
+      FB_LIMITE_24H: ${FB_LIMITE_24H:-25}
+      TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
+      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+      TIKTOK_API_URL: ${TIKTOK_API_URL:-}
+      TIKTOK_AUTH_URL: ${TIKTOK_AUTH_URL:-}
+      TT_LIMITE_24H: ${TT_LIMITE_24H:-15}
+      TIKTOK_ESPERA_MS: ${TIKTOK_ESPERA_MS:-}
+      # true cuando la app se sirva por HTTPS (obligatorio en producción real)
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+
+  frontend:
+    build:
+      context: ./frontend/AdBrain
+      args: *node_args
+    image: ${REGISTRY:-adbrain}/adbrain-web:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:80"
+
+volumes:
+  db-data:

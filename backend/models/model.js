@@ -10,434 +10,249 @@ const sequelize = new Sequelize({
   database: process.env.DB_NAME,
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
-  dialect: process.env.DB_DIALECT,
+  dialect: process.env.DB_DIALECT || "postgres",
+  logging: false,
 });
+
+const { randomUUID } = require("crypto");
+const uuidPk = () => ({ type: DataTypes.STRING(36), primaryKey: true, defaultValue: () => randomUUID() });
 
 const Usuario = sequelize.define(
   "Usuario",
   {
-    id: {
-      type: DataTypes.STRING(36),
-      primaryKey: true,
-      field: "id",
-    },
-    password: {
-      type: DataTypes.STRING(128),
-      allowNull: false,
-      field: "password",
-      validate: {
-        notNull: { msg: "La contraseña es requerida" },
-        notEmpty: { msg: "La contraseña no puede estar vacía" },
-      },
-    },
-    last_login: {
-      type: DataTypes.DATE,
-      allowNull: true,
-      field: "last_login",
-    },
+    id: uuidPk(),
+    password: { type: DataTypes.STRING(128), allowNull: false },
     correo: {
       type: DataTypes.STRING(254),
       allowNull: false,
       unique: true,
-      field: "correo",
-      validate: {
-        notNull: { msg: "El correo es requerido" },
-        notEmpty: { msg: "El correo no puede estar vacío" },
-        isEmail: { msg: "Debe ser un correo válido" },
-      },
+      validate: { isEmail: { msg: "Debe ser un correo válido" } },
     },
-    is_active: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: true,
-      field: "is_active",
-    },
-    date_joined: {
-      type: DataTypes.DATE,
-      defaultValue: DataTypes.NOW,
-      field: "date_joined",
-    },
+    last_login: { type: DataTypes.DATE, allowNull: true },
+    is_active: { type: DataTypes.BOOLEAN, defaultValue: true },
+    date_joined: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   },
-  {
-    tableName: "usuario",
-    timestamps: false,
-  },
+  { tableName: "usuario", timestamps: false },
 );
 
+Usuario.prototype.validarContrasena = function (contrasena) {
+  return bcrypt.compare(contrasena, this.password);
+};
+
+Usuario.prototype.toPublic = function () {
+  return { id: this.id, correo: this.correo };
+};
+
+// Empresa = negocio + kit de marca que usan los agentes
 const Empresa = sequelize.define(
   "Empresa",
   {
-    id: {
-      type: DataTypes.STRING(36),
-      primaryKey: true,
-      autoIncrement: true,
-      field: "id",
-    },
+    id: uuidPk(),
     nombre: {
       type: DataTypes.STRING(200),
       allowNull: false,
-      field: "nombre",
-      validate: {
-        notNull: { msg: "El nombre es requerido" },
-        notEmpty: { msg: "El nombre no puede estar vacío" },
-        len: {
-          args: [1, 200],
-          msg: "El nombre debe tener entre 1 y 200 caracteres",
-        },
-      },
-    },
-    telefono_celular: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-      field: "telefono_celular",
-      validate: {
-        notNull: { msg: "El teléfono es requerido" },
-        isInt: { msg: "El teléfono debe ser un número entero" },
-      },
-    },
-    calle: {
-      type: DataTypes.STRING(250),
-      allowNull: false,
-      field: "calle",
-      validate: {
-        notNull: { msg: "La calle es requerida" },
-        notEmpty: { msg: "La calle no puede estar vacía" },
-      },
-    },
-    numero_exterior: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-      field: "numero_exterior",
-      validate: {
-        notNull: { msg: "El número exterior es requerido" },
-        isInt: { msg: "El número exterior debe ser un entero" },
-      },
-    },
-    numero_interior: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-      field: "numero_interior",
-      validate: {
-        notNull: { msg: "El número interior es requerido" },
-        isInt: { msg: "El número interior debe ser un entero" },
-      },
-    },
-    colonia: {
-      type: DataTypes.STRING(250),
-      allowNull: false,
-      field: "colonia",
-      validate: {
-        notNull: { msg: "La colonia es requerida" },
-        notEmpty: { msg: "La colonia no puede estar vacía" },
-      },
-    },
-    municipio: {
-      type: DataTypes.STRING(250),
-      allowNull: false,
-      field: "municipio",
-      validate: {
-        notNull: { msg: "El municipio es requerido" },
-        notEmpty: { msg: "El municipio no puede estar vacío" },
-      },
-    },
-    estado: {
-      type: DataTypes.STRING(150),
-      allowNull: false,
-      field: "estado",
-      validate: {
-        notNull: { msg: "El estado es requerido" },
-        notEmpty: { msg: "El estado no puede estar vacío" },
-      },
-    },
-    pais: {
-      type: DataTypes.STRING(150),
-      allowNull: false,
-      field: "pais",
-      validate: {
-        notNull: { msg: "El país es requerido" },
-        notEmpty: { msg: "El país no puede estar vacío" },
-      },
+      validate: { notEmpty: { msg: "El nombre es requerido" } },
     },
     giro: {
       type: DataTypes.STRING(150),
       allowNull: false,
-      field: "giro",
-      validate: {
-        notNull: { msg: "El giro es requerido" },
-        notEmpty: { msg: "El giro no puede estar vacío" },
-      },
+      validate: { notEmpty: { msg: "El giro es requerido" } },
     },
-    descripcion: {
-      type: DataTypes.STRING(500),
+    descripcion: { type: DataTypes.STRING(500), allowNull: false, defaultValue: "" },
+    telefono: { type: DataTypes.STRING(30), allowNull: true },
+    direccion: { type: DataTypes.STRING(300), allowNull: true },
+    instagram: { type: DataTypes.STRING(100), allowNull: true },
+    colores: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    tipografia: { type: DataTypes.STRING(30), allowNull: false, defaultValue: "moderna" },
+    voz: {
+      type: DataTypes.JSONB,
       allowNull: false,
-      field: "descripcion",
-      validate: {
-        notNull: { msg: "La descripción es requerida" },
-        notEmpty: { msg: "La descripción no puede estar vacía" },
-        len: {
-          args: [1, 500],
-          msg: "La descripción debe tener entre 1 y 500 caracteres",
-        },
-      },
+      defaultValue: { cercania: 60, humor: 40, premium: 50 },
     },
-    usuario_id: {
-      type: DataTypes.STRING(36),
-      allowNull: false,
-      field: "usuario_id",
-      references: {
-        model: "usuario",
-        key: "id",
-      },
-      validate: {
-        notNull: { msg: "El usuario es requerido" },
-      },
-    },
+    palabras_si: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    palabras_no: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    logo: { type: DataTypes.BLOB, allowNull: true },
+    usuario_id: { type: DataTypes.STRING(36), allowNull: false },
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   },
-  {
-    tableName: "empresa",
-    timestamps: false,
-    indexes: [
-      {
-        unique: false,
-        fields: ["usuario_id"],
-      },
-    ],
-  },
+  { tableName: "empresa", timestamps: false, indexes: [{ fields: ["usuario_id"] }] },
 );
+
+Empresa.prototype.toPublic = function () {
+  const { logo, ...rest } = this.get({ plain: true });
+  return { ...rest, tiene_logo: !!logo };
+};
+
+// Lo que se anuncia: un producto, un servicio, una suscripción, un curso, un
+// evento, una comunidad (p. ej. una red de compra-venta)…
+const TIPOS_OFERTA = ["producto", "servicio", "suscripcion", "curso", "evento", "comunidad", "promocion", "otro"];
 
 const Producto = sequelize.define(
   "Producto",
   {
-    id: {
-      type: DataTypes.STRING(36),
-      primaryKey: true,
-      autoIncrement: true,
-      field: "id",
+    id: uuidPk(),
+    tipo: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: "producto",
+      validate: { isIn: { args: [TIPOS_OFERTA], msg: "Tipo de oferta no válido" } },
     },
     nombre: {
       type: DataTypes.STRING(200),
       allowNull: false,
-      field: "nombre",
-      validate: {
-        notNull: { msg: "El nombre es requerido" },
-        notEmpty: { msg: "El nombre no puede estar vacío" },
-        len: {
-          args: [1, 200],
-          msg: "El nombre debe tener entre 1 y 200 caracteres",
-        },
-      },
+      validate: { notEmpty: { msg: "El nombre es requerido" } },
     },
     precio: {
       type: DataTypes.FLOAT,
-      allowNull: false,
-      field: "precio",
-      validate: {
-        notNull: { msg: "El precio es requerido" },
-        isFloat: { msg: "El precio debe ser un número" },
-        min: {
-          args: [0],
-          msg: "El precio no puede ser negativo",
-        },
-      },
+      allowNull: true, // null = sin precio (p. ej. una comunidad o un anuncio general)
+      validate: { min: { args: [0], msg: "El precio no puede ser negativo" } },
     },
-    descripcion: {
-      type: DataTypes.STRING(1000),
-      allowNull: true,
-      field: "descripcion",
-      validate: {
-        len: {
-          args: [0, 1000],
-          msg: "La descripción no puede exceder los 1000 caracteres",
-        },
-      },
-    },
-    empresa_id: {
-      type: DataTypes.STRING(36),
-      allowNull: false,
-      field: "empresa_id",
-      references: {
-        model: "empresa",
-        key: "id",
-      },
-      validate: {
-        notNull: { msg: "La empresa es requerida" },
-      },
-    },
+    descripcion: { type: DataTypes.TEXT, allowNull: false, defaultValue: "" },
+    atributos: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    detalles: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} }, // {"Modalidad": "En línea", …}
+    enlace: { type: DataTypes.STRING(500), allowNull: true }, // dónde comprar / inscribirse / unirse
+    empresa_id: { type: DataTypes.STRING(36), allowNull: false },
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   },
-  {
-    tableName: "producto",
-    timestamps: false,
-    indexes: [
-      {
-        unique: false,
-        fields: ["empresa_id"],
-      },
-    ],
-  },
+  { tableName: "producto", timestamps: false, indexes: [{ fields: ["empresa_id"] }] },
 );
 
 const Imagen = sequelize.define(
   "Imagen",
   {
-    id: {
-      type: DataTypes.STRING(36),
-      primaryKey: true,
-      field: "id",
-    },
-    foto: {
-      type: DataTypes.BLOB,
-      allowNull: false,
-      field: "foto",
-      get() {
-        const rawValue = this.getDataValue("foto");
-        return rawValue ? rawValue.toString("base64") : null;
-      },
-    },
-    nombre: {
-      type: DataTypes.STRING(200),
-      allowNull: false,
-      field: "nombre",
-      validate: {
-        notNull: { msg: "El nombre es requerido" },
-        notEmpty: { msg: "El nombre no puede estar vacío" },
-        len: {
-          args: [1, 200],
-          msg: "El nombre debe tener entre 1 y 200 caracteres",
-        },
-      },
-    },
-    producto_id: {
-      type: DataTypes.STRING(36),
-      allowNull: false,
-      field: "producto_id",
-      references: {
-        model: "producto",
-        key: "id",
-      },
-      validate: {
-        notNull: { msg: "El producto es requerido" },
-      },
-    },
+    id: uuidPk(),
+    foto: { type: DataTypes.BLOB, allowNull: false },
+    nombre: { type: DataTypes.STRING(200), allowNull: false },
+    producto_id: { type: DataTypes.STRING(36), allowNull: false },
   },
-  {
-    tableName: "imagen",
-    timestamps: false,
-  },
+  { tableName: "imagen", timestamps: false },
 );
 
 const Publicidad = sequelize.define(
   "Publicidad",
   {
-    id: {
-      type: DataTypes.STRING(36),
-      primaryKey: true,
-      autoIncrement: true,
-      field: "id",
-    },
-    medio: {
-      type: DataTypes.BLOB,
-      allowNull: true,
-      field: "medio",
-      get() {
-        const rawValue = this.getDataValue("medio");
-        return rawValue ? rawValue.toString("base64") : null;
-      },
-    },
-    texto: {
-      type: DataTypes.TEXT,
-      allowNull: true,
-      field: "texto",
-    },
-    producto_id: {
-      type: DataTypes.STRING(36),
+    id: uuidPk(),
+    medio: { type: DataTypes.BLOB, allowNull: true }, // imagen generada (png)
+    mime: { type: DataTypes.STRING(40), allowNull: false, defaultValue: "image/png" },
+    texto: { type: DataTypes.TEXT, allowNull: true }, // frase principal
+    caption: { type: DataTypes.TEXT, allowNull: true },
+    formato: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "post" },
+    objetivo: { type: DataTypes.STRING(40), allowNull: true },
+    tono: { type: DataTypes.STRING(40), allowNull: true },
+    puntaje: { type: DataTypes.FLOAT, allowNull: true },
+    revision: { type: DataTypes.JSONB, allowNull: true }, // resultado del revisor visual
+    frases: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] }, // frases evaluadas
+    estado: {
+      type: DataTypes.STRING(20),
       allowNull: false,
-      field: "producto_id",
-      references: {
-        model: "producto",
-        key: "id",
-      },
-      validate: {
-        notNull: { msg: "El producto es requerido" },
-      },
+      defaultValue: "borrador",
+      validate: { isIn: [["borrador", "programado", "publicado"]] },
     },
-    foto_id: {
-      type: DataTypes.STRING(36),
-      allowNull: false,
-      field: "foto_id",
-      references: {
-        model: "imagen",
-        key: "id",
-      },
-      validate: {
-        notNull: { msg: "La imagen es requerida" },
-      },
-    },
+    producto_id: { type: DataTypes.STRING(36), allowNull: false },
+    foto_id: { type: DataTypes.STRING(36), allowNull: true },
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  },
+  { tableName: "publicidad", timestamps: false, indexes: [{ fields: ["producto_id"] }] },
+);
+
+Publicidad.prototype.toPublic = function () {
+  const { medio, producto: _producto, ...rest } = this.get({ plain: true });
+  return { ...rest, tiene_imagen: !!medio };
+};
+
+const REDES = ["instagram", "facebook", "tiktok"];
+
+// Cuenta de promoción de un negocio (empresa): perfil de Instagram, página de
+// Facebook o cuenta de TikTok. Cada empresa puede tener varias por red, y una
+// misma cuenta solo puede estar en una empresa del usuario.
+const CuentaSocial = sequelize.define(
+  "CuentaSocial",
+  {
+    id: uuidPk(),
+    empresa_id: { type: DataTypes.STRING(36), allowNull: false },
+    red: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [REDES] } },
+    externo_id: { type: DataTypes.STRING(128), allowNull: false }, // id de IG, de la página o open_id de TikTok
+    pagina_id: { type: DataTypes.STRING(64), allowNull: true }, // página de Facebook ligada (IG)
+    nombre: { type: DataTypes.STRING(200), allowNull: false },
+    usuario: { type: DataTypes.STRING(100), allowNull: true }, // @usuario de Instagram
+    avatar_url: { type: DataTypes.TEXT, allowNull: true },
+    seguidores: { type: DataTypes.INTEGER, allowNull: true },
+    token_cifrado: { type: DataTypes.TEXT, allowNull: false }, // AES-256-GCM, nunca sale del servidor
+    token_expira: { type: DataTypes.DATE, allowNull: true }, // null = no vence (páginas de Facebook)
+    refresh_cifrado: { type: DataTypes.TEXT, allowNull: true }, // TikTok: para renovar el token
+    refresh_expira: { type: DataTypes.DATE, allowNull: true },
+    estadisticas: { type: DataTypes.JSONB, allowNull: true }, // TikTok: me gusta y videos totales
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+    updated_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   },
   {
-    tableName: "publicidad",
+    tableName: "cuenta_social",
     timestamps: false,
-    indexes: [
-      {
-        unique: false,
-        fields: ["producto_id"],
-      },
-    ],
+    indexes: [{ unique: true, fields: ["empresa_id", "red", "externo_id"] }],
   },
 );
 
-Usuario.prototype.validarContrasena = async function (contrasena) {
-  const result = await bcrypt.compare(contrasena, this.password);
-  console.log("Comparando contraseñas: ", result);
-  return result;
+CuentaSocial.prototype.toPublic = function () {
+  const { token_cifrado: _t, refresh_cifrado: _r, refresh_expira: _re, token_expira: _te, empresa: _e, ...rest } =
+    this.get({ plain: true });
+  // Hay que volver a conectar cuando ya no se puede renovar el token
+  const ahora = new Date();
+  const vence = this.refresh_cifrado ? this.refresh_expira : this.token_expira;
+  return { ...rest, reconectar: Boolean(vence && vence < ahora) };
 };
 
-// Definir relaciones
-// Usuario 1 --- N Empresa
-Usuario.hasMany(Empresa, {
-  foreignKey: "usuario_id",
-  as: "empresas",
-  onDelete: "CASCADE",
-});
-Empresa.belongsTo(Usuario, {
-  foreignKey: "usuario_id",
-  as: "usuario",
-  onDelete: "CASCADE",
-});
+// procesando = TikTok aún descarga/procesa la imagen; enviada = quedó en los borradores de TikTok
+const ESTADOS_PUBLICACION = ["programada", "publicando", "procesando", "enviada", "publicada", "error", "cancelada"];
 
-// Empresa 1 --- N Producto
-Empresa.hasMany(Producto, {
-  foreignKey: "empresa_id",
-  as: "productos",
-  onDelete: "CASCADE",
-});
-Producto.belongsTo(Empresa, {
-  foreignKey: "empresa_id",
-  as: "empresa",
-  onDelete: "CASCADE",
-});
+// Un anuncio publicado (o por publicar) en una cuenta concreta
+const PublicacionSocial = sequelize.define(
+  "PublicacionSocial",
+  {
+    id: uuidPk(),
+    publicidad_id: { type: DataTypes.STRING(36), allowNull: false },
+    cuenta_id: { type: DataTypes.STRING(36), allowNull: false },
+    red: { type: DataTypes.STRING(20), allowNull: false },
+    estado: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [ESTADOS_PUBLICACION] } },
+    programada_para: { type: DataTypes.DATE, allowNull: false },
+    publicada_en: { type: DataTypes.DATE, allowNull: true },
+    externo_id: { type: DataTypes.STRING(100), allowNull: true },
+    envio_id: { type: DataTypes.STRING(100), allowNull: true }, // publish_id de TikTok
+    opciones: { type: DataTypes.JSONB, allowNull: true }, // TikTok: { modo, privacidad }
+    permalink: { type: DataTypes.TEXT, allowNull: true },
+    caption: { type: DataTypes.TEXT, allowNull: true },
+    error: { type: DataTypes.TEXT, allowNull: true },
+    intentos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    metricas: { type: DataTypes.JSONB, allowNull: true },
+    metricas_en: { type: DataTypes.DATE, allowNull: true },
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  },
+  {
+    tableName: "publicacion_social",
+    timestamps: false,
+    indexes: [{ fields: ["publicidad_id"] }, { fields: ["cuenta_id"] }, { fields: ["estado", "programada_para"] }],
+  },
+);
 
-// Producto 1 --- N Publicidad
-Producto.hasMany(Publicidad, {
-  foreignKey: "producto_id",
-  as: "publicidades",
-  onDelete: "CASCADE",
-});
-Publicidad.belongsTo(Producto, {
-  foreignKey: "producto_id",
-  as: "producto",
-  onDelete: "CASCADE",
-});
+Usuario.hasMany(Empresa, { foreignKey: "usuario_id", as: "empresas", onDelete: "CASCADE" });
+Empresa.belongsTo(Usuario, { foreignKey: "usuario_id", as: "usuario" });
 
-Producto.hasMany(Imagen, {
-  foreignKey: "producto_id",
-  as: "imagenes",
-  onDelete: "CASCADE",
-});
+Empresa.hasMany(Producto, { foreignKey: "empresa_id", as: "productos", onDelete: "CASCADE" });
+Producto.belongsTo(Empresa, { foreignKey: "empresa_id", as: "empresa" });
 
-Imagen.belongsTo(Producto, {
-  foreignKey: "producto_id",
-  as: "producto",
-  onDelete: "CASCADE",
-});
+Producto.hasMany(Imagen, { foreignKey: "producto_id", as: "imagenes", onDelete: "CASCADE" });
+Imagen.belongsTo(Producto, { foreignKey: "producto_id", as: "producto" });
+
+Producto.hasMany(Publicidad, { foreignKey: "producto_id", as: "publicidades", onDelete: "CASCADE" });
+Publicidad.belongsTo(Producto, { foreignKey: "producto_id", as: "producto" });
+
+Empresa.hasMany(CuentaSocial, { foreignKey: "empresa_id", as: "cuentas", onDelete: "CASCADE" });
+CuentaSocial.belongsTo(Empresa, { foreignKey: "empresa_id", as: "empresa" });
+
+Publicidad.hasMany(PublicacionSocial, { foreignKey: "publicidad_id", as: "publicaciones", onDelete: "CASCADE" });
+PublicacionSocial.belongsTo(Publicidad, { foreignKey: "publicidad_id", as: "publicidad" });
+CuentaSocial.hasMany(PublicacionSocial, { foreignKey: "cuenta_id", as: "publicaciones", onDelete: "CASCADE" });
+PublicacionSocial.belongsTo(CuentaSocial, { foreignKey: "cuenta_id", as: "cuenta" });
+
 module.exports = {
   sequelize,
   Usuario,
@@ -445,4 +260,8 @@ module.exports = {
   Producto,
   Imagen,
   Publicidad,
+  CuentaSocial,
+  PublicacionSocial,
+  TIPOS_OFERTA,
+  REDES,
 };
