@@ -1,981 +1,379 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
-import Modal from "./Modal";
-import "./Productos.css";
+import { anunciable, api, precioOferta, tipoInfo, TIPOS } from "../api";
+import type { Producto, TipoOferta } from "../api";
+import { useNegocio } from "../auth/NegocioContext";
+import { Icon } from "../components/Icon";
 
-interface Producto {
-    id: string;
-    nombre: string;
-    precio: number;
-    descripcion: string;
-    imagenes?: string[]; // Añadimos campo para imágenes
-}
-
-interface Procesado{
-    palabra: string;
-    score : number;
-}
-
-interface ImageFile extends File {
-    preview?: string;
-}
-
-interface ImagenCoincidencia {
-    id: string;
-    nombre: string;
-    coincidencias: string[];
-    foto: string; // base64
-}
+type Filtro = "todos" | "con" | "sin";
 
 export default function Productos() {
-    const API = "http://localhost:3000";
-    const [productos, setProductos] = useState<Producto[]>([]);
-    const { id } = useParams();
-    const [AddProduct, setAddProduct] = useState(false);
-    const [Words, setWords] = useState(false);
-    const [procesados, setProcesados] = useState<Procesado[]>([]);
-    const [frasesGeneradas, setFrasesGeneradas] = useState<string[]>([]);
-    const [imagenGenerada, setImagenGenerada] = useState<string | null>(null);
-    // Estados para el modal de opciones de procesamiento
-    const [procesarModalOpen, setProcesarModalOpen] = useState(false);
-    const [procesarTargetId, setProcesarTargetId] = useState<string | null>(null);
-    const [incluyeDireccion, setIncluyeDireccion] = useState(false);
-    const [incluyeTelefono, setIncluyeTelefono] = useState(false);
-    const [ideaDiseno, setIdeaDiseno] = useState("");
-    // Estados para el formulario
-    const [nombre, setNombre] = useState("");
-    const [precio, setPrecio] = useState("");
-    const [descripcion, setDescripcion] = useState("");
-    const [imagenesCoincidentes, setImagenesCoincidentes] = useState<ImagenCoincidencia[]>([]);
-    // Estados para imágenes
-    const [imagenes, setImagenes] = useState<ImageFile[]>([]);
-    const [previews, setPreviews] = useState<string[]>([]);
-    const [subiendo, setSubiendo] = useState(false);
-    // Estados para edición
-    const [editandoId, setEditandoId] = useState<string | null>(null);
-    const [nombreEditar, setNombreEditar] = useState("");
-    const [precioEditar, setPrecioEditar] = useState("");
-    const [descripcionEditar, setDescripcionEditar] = useState("");
-    const [imagenesEditar, setImagenesEditar] = useState<ImageFile[]>([]);
-    const [previewsEditar, setPreviewsEditar] = useState<string[]>([]);
+  const { empresa } = useNegocio();
+  const [params, setParams] = useSearchParams();
+  const [productos, setProductos] = useState<Producto[] | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [orden, setOrden] = useState("recientes");
+  const [tipoFiltro, setTipoFiltro] = useState<TipoOferta | "">("");
+  const [editando, setEditando] = useState<Producto | "nuevo" | null>(params.get("nuevo") ? "nuevo" : null);
+  const [error, setError] = useState("");
 
-    useEffect(() => {
-        cargarProductos();
-    }, [id]);
+  const cargar = useCallback(async () => {
+    if (!empresa) return;
+    try {
+      const r = await api<{ productos: Producto[] }>(`/empresas/${empresa.id}/productos`);
+      setProductos(r.productos);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [empresa]);
 
-    const cargarProductos = async () => {
-        try {
-            const res = await fetch(`${API}/Productos/${id}`, { credentials: "include" });
-            const data = await res.json();
-            setProductos(data.productos);
-        } catch (error) {
-            console.error("Error al cargar productos:", error);
-            alert("Error al cargar productos");
-        }
-    };
+  useEffect(() => {
+    if (!empresa) return;
+    api<{ productos: Producto[] }>(`/empresas/${empresa.id}/productos`)
+      .then((r) => setProductos(r.productos))
+      .catch((e) => setError(e.message));
+  }, [empresa]);
 
-    // Configuración de dropzone para crear
-    const onDrop = useCallback((archivosAceptados: File[]) => {
-        const imagenesValidas = archivosAceptados.filter(file => 
-            file.type.startsWith('image/')
-        );
+  const visibles = useMemo(() => {
+    let lista = [...(productos ?? [])];
+    if (tipoFiltro) lista = lista.filter((p) => p.tipo === tipoFiltro);
+    if (filtro === "con") lista = lista.filter((p) => p.total_anuncios);
+    if (filtro === "sin") lista = lista.filter((p) => !p.total_anuncios);
+    if (orden === "nombre") lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (orden === "precio") lista.sort((a, b) => (a.precio ?? -1) - (b.precio ?? -1));
+    return lista;
+  }, [productos, filtro, orden, tipoFiltro]);
+  const tiposUsados = TIPOS.filter((t) => productos?.some((p) => p.tipo === t.id));
 
-        const nuevasPreviews = imagenesValidas.map(file => URL.createObjectURL(file));
-        
-        setImagenes(prev => [...prev, ...imagenesValidas]);
-        setPreviews(prev => [...prev, ...nuevasPreviews]);
-    }, []);
+  async function eliminar(p: Producto) {
+    if (!confirm(`¿Eliminar "${p.nombre}"? También se borrarán sus fotos y anuncios.`)) return;
+    try {
+      await api(`/productos/${p.id}`, { method: "DELETE" });
+      cargar();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
-    // Configuración de dropzone para editar
-    const onDropEditar = useCallback((archivosAceptados: File[]) => {
-        const imagenesValidas = archivosAceptados.filter(file => 
-            file.type.startsWith('image/')
-        );
+  function cerrarPanel() {
+    setEditando(null);
+    if (params.get("nuevo")) setParams({}, { replace: true });
+  }
 
-        const nuevasPreviews = imagenesValidas.map(file => URL.createObjectURL(file));
-        
-        setImagenesEditar(prev => [...prev, ...imagenesValidas]);
-        setPreviewsEditar(prev => [...prev, ...nuevasPreviews]);
-    }, []);
+  if (!empresa) return null;
+  const con = productos?.filter((p) => p.total_anuncios).length ?? 0;
+  const total = productos?.length ?? 0;
 
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
-        onDrop,
-        accept: {
-            'image/*': ['.jpeg', '.jpg', '.png', '.gif', '.webp']
-        },
-        multiple: true,
-        maxSize: 10 * 1024 * 1024
-    });
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          <span className="eyebrow">{empresa.nombre}</span>
+          <h1 className="title">Catálogo</h1>
+          <p className="lead">Todo lo que quieres anunciar: productos, servicios, suscripciones, cursos, eventos o tu comunidad.</p>
+        </div>
+        <button className="btn primary" onClick={() => setEditando("nuevo")}>
+          <Icon name="plus" /> Agregar
+        </button>
+      </header>
 
-    const { getRootProps: getRootPropsEditar, getInputProps: getInputPropsEditar, isDragActive: isDragActiveEditar } = useDropzone({
-        onDrop: onDropEditar,
-        accept: {
-            'image/*': ['.jpeg', '.jpg', '.png', '.gif', '.webp']
-        },
-        multiple: true,
-        maxSize: 10 * 1024 * 1024
-    });
+      {error && <div className="alert" role="alert">{error}</div>}
 
-    const eliminarImagen = (index: number) => {
-        URL.revokeObjectURL(previews[index]);
-        setImagenes(prev => prev.filter((_, i) => i !== index));
-        setPreviews(prev => prev.filter((_, i) => i !== index));
-    };
+      <div className="between" style={{ flexWrap: "wrap" }}>
+        <div className="segmented" role="tablist" aria-label="Filtrar productos">
+          {([["todos", `Todos · ${total}`], ["con", `Con anuncios · ${con}`], ["sin", `Sin anuncios · ${total - con}`]] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={filtro === id} onClick={() => setFiltro(id)}>{label}</button>
+          ))}
+        </div>
+        <div className="inline">
+        {tiposUsados.length > 1 && (
+          <label className="inline small muted">
+            Tipo
+            <select className="select" style={{ width: "auto" }} value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as TipoOferta | "")}>
+              <option value="">Todos</option>
+              {tiposUsados.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="inline small muted">
+          Ordenar
+          <select className="select" style={{ width: "auto" }} value={orden} onChange={(e) => setOrden(e.target.value)}>
+            <option value="recientes">Más recientes</option>
+            <option value="nombre">Nombre</option>
+            <option value="precio">Precio</option>
+          </select>
+        </label>
+        </div>
+      </div>
 
-    const eliminarImagenEditar = (index: number) => {
-        URL.revokeObjectURL(previewsEditar[index]);
-        setImagenesEditar(prev => prev.filter((_, i) => i !== index));
-        setPreviewsEditar(prev => prev.filter((_, i) => i !== index));
-    };
-
-    const limpiarFormulario = () => {
-        setNombre("");
-        setPrecio("");
-        setDescripcion("");
-        previews.forEach(preview => URL.revokeObjectURL(preview));
-        setImagenes([]);
-        setPreviews([]);
-    };
-
-    const limpiarFormularioEditar = () => {
-        previewsEditar.forEach(preview => URL.revokeObjectURL(preview));
-        setEditandoId(null);
-        setNombreEditar("");
-        setPrecioEditar("");
-        setDescripcionEditar("");
-        setImagenesEditar([]);
-        setPreviewsEditar([]);
-    };
-
-    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setSubiendo(true);
-
-        try {
-            const formData = new FormData();
-            formData.append("nombre", nombre);
-            formData.append("precio", precio);
-            formData.append("descripcion", descripcion);
-
-            imagenes.forEach((imagen) => {
-                formData.append("imagenes", imagen);
-            });
-
-            const response = await fetch(
-                `${API}/RegistrarProducto/${id}`,
-                {
-                    method: "POST",
-                    credentials: "include",
-                    body: formData,
-                }
-            );
-
-            const data = await response.json();
-
-            if (!data.success) {
-                throw new Error("Error al crear el producto");
-            }
-
-            setProductos(prev => [...prev, data.producto]);
-            limpiarFormulario();
-            setAddProduct(false);
-        } catch (error) {
-            console.error(error);
-            alert("Error al crear el producto");
-        } finally {
-            setSubiendo(false);
-        }
-    };
-
-    const handleSubmitEditar = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setSubiendo(true);
-
-        try {
-            const formData = new FormData();
-            formData.append("nombre", nombreEditar);
-            formData.append("precio", precioEditar);
-            formData.append("descripcion", descripcionEditar);
-
-            imagenesEditar.forEach((imagen) => {
-                formData.append("imagenes", imagen);
-            });
-
-            console.log("Editing product ID:", editandoId);
-            const response = await fetch(
-                `${API}/Producto/${editandoId}`,
-                {
-                    method: "PUT",
-                    credentials: "include",
-                    body: formData,
-                }
-            );
-
-            console.log("PUT Response status:", response.status);
-            
-            if (!response.ok && response.status !== 401 && response.status !== 403 && response.status !== 404 && response.status !== 500) {
-                throw new Error(`HTTP Error: ${response.status}`);
-            }
-
-            const data = await response.json();
-            console.log("PUT Response data:", data);
-
-            if (!data.success) {
-                throw new Error(data.error || "Error al actualizar el producto");
-            }
-
-            setProductos(prev => prev.map(p => 
-                p.id === editandoId 
-                    ? { ...p, nombre: nombreEditar, precio: parseFloat(precioEditar), descripcion: descripcionEditar }
-                    : p
-            ));
-            
-            limpiarFormularioEditar();
-            alert("Producto actualizado exitosamente");
-        } catch (error) {
-            console.error("Error al actualizar:", error);
-            alert(`Error al actualizar: ${error instanceof Error ? error.message : String(error)}`);
-        } finally {
-            setSubiendo(false);
-        }
-    };
-
-    const handleEliminarProducto = async (productoId: string) => {
-        if (!window.confirm("¿Estás seguro de que deseas eliminar este producto?")) {
-            return;
-        }
-
-        try {
-            const res = await fetch(`${API}/Producto/${productoId}`, {
-                method: "DELETE",
-                credentials: "include"
-            });
-
-            console.log("DELETE Response status:", res.status);
-            
-            if (!res.ok && res.status !== 401 && res.status !== 403 && res.status !== 404 && res.status !== 500) {
-                throw new Error(`HTTP Error: ${res.status}`);
-            }
-
-            const data = await res.json();
-            console.log("DELETE Response data:", data);
-
-            if (data.success) {
-                setProductos(productos.filter(p => p.id !== productoId));
-                alert("Producto eliminado exitosamente");
-            } else {
-                alert(data.error || "Error al eliminar producto");
-            }
-        } catch (error) {
-            console.error("Error al eliminar producto:", error);
-            alert(`Error al eliminar: ${error instanceof Error ? error.message : String(error)}`);
-        }
-    };
-
-    const handleEditarClick = (producto: Producto) => {
-        setEditandoId(producto.id);
-        setNombreEditar(producto.nombre);
-        setPrecioEditar(producto.precio.toString());
-        setDescripcionEditar(producto.descripcion);
-        setImagenesEditar([]);
-        setPreviewsEditar([]);
-    };
-
-    const handleCloseModal = () => {
-        limpiarFormulario();
-        setAddProduct(false);
-    };
-
-    const handleProcesarProducto = async (productoId: string) => {
-        // Abrir modal con opciones antes de procesar
-        setImagenGenerada(null);
-        setImagenesCoincidentes([]);
-        setProcesarTargetId(productoId);
-        setIncluyeDireccion(false);
-        setIncluyeTelefono(false);
-        setIdeaDiseno("");
-        setProcesarModalOpen(true);
-    };
-
-    const submitProcesarOptions = async () => {
-        setProcesarModalOpen(false);
-        if (!procesarTargetId) return;
-        setImagenGenerada(null);
-        setImagenesCoincidentes([]);
-        try {
-            const response = await fetch(`${API}/Procesar/${procesarTargetId}`, {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    include_address: incluyeDireccion,
-                    include_phone: incluyeTelefono,
-                    design_idea: ideaDiseno,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                setWords(true);
-                const palabrasProcesadas: Procesado[] = data.resultado.keywords.map(
-                    (item: [string, number]) => ({
-                        palabra: item[0],
-                        score: item[1],
-                    })
-                );
-                setProcesados(palabrasProcesadas);
-                setFrasesGeneradas(data.resultado.frases ?? []);
-                setImagenesCoincidentes(data.imagenes_coincidencias ?? []);
-                setImagenGenerada(data.imagen_generada ?? null);
-            } else {
-                throw new Error("Error al procesar el producto" + (data.error ? `: ${data.error}` : ""));
-            }
-        } catch (error) {
-            console.error(error);
-            alert("Error al procesar el producto" + (error instanceof Error ? `: ${error.message}` : ""));
-        } finally {
-            setProcesarTargetId(null);
-            setIncluyeDireccion(false);
-            setIncluyeTelefono(false);
-            setIdeaDiseno("");
-        }
-    };
- 
-    return (
-        <>
-            <div className="main-page-container">
-                <div className="login-container">
-                <div className="login-header">
-                    <h1 className="title">Productos</h1>
-                    <p className="subtitle">Gestiona tus productos y sus características</p>
+      {productos && !productos.length ? (
+        <div className="empty">
+          Agrega lo primero que quieras anunciar: un producto con sus fotos, un curso, una suscripción, tu comunidad…
+          <button className="btn primary" onClick={() => setEditando("nuevo")}>Agregar</button>
+        </div>
+      ) : (
+        <div className="grid-cards">
+          {visibles.map((p) => (
+            <article key={p.id} className="card tight">
+              <div className="thumb">
+                {p.imagenes[0] ? <img src={`/api/imagenes/${p.imagenes[0].id}`} alt="" loading="lazy" /> : <Icon name="image" size={36} stroke={1.5} />}
+                <span className="tag inline" style={{ gap: 6 }}>
+                  <span className="badge" style={{ background: "#fff", color: "var(--ink)" }}>{tipoInfo(p.tipo).label}</span>
+                  <span className="badge" style={{ background: "#fff", color: "var(--ink)" }}>
+                    {p.imagenes.length ? `${p.imagenes.length} foto${p.imagenes.length > 1 ? "s" : ""}` : "Sin fotos"}
+                  </span>
+                </span>
+              </div>
+              <div className="stack" style={{ padding: 14, gap: 10 }}>
+                <div className="between" style={{ alignItems: "flex-start" }}>
+                  <span style={{ fontWeight: 600 }}>{p.nombre}</span>
+                  <span className="muted" style={{ whiteSpace: "nowrap" }}>{precioOferta(p)}</span>
                 </div>
-
-                <div className="card">
-                    <div style={{ marginBottom: "1.5rem" }}>
-                        <button onClick={() => setAddProduct(true)} className="btn-link">
-                            + Agregar Producto
-                        </button>
-                    </div>
-
-                    <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                        <thead>
-                            <tr style={{ borderBottom: "2px solid var(--border)" }}>
-                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Nombre</th>
-                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Precio</th>
-                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Descripción</th>
-                                <th style={{ textAlign: "left", padding: "1rem", fontWeight: "600" }}>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {productos.length > 0 ? (
-                                productos.map((producto) => (
-                                    <tr key={producto.id} style={{ borderBottom: "1px solid var(--border)" }}>
-                                        <td style={{ padding: "1rem" }}>{producto.nombre}</td>
-                                        <td style={{ padding: "1rem" }}>${producto.precio?.toFixed(2)}</td>
-                                        <td style={{ padding: "1rem" }}>{producto.descripcion}</td>
-                                        <td style={{ padding: "1rem" }}>
-                                            <button 
-                                                onClick={() => handleEditarClick(producto)}
-                                                style={{ padding: "0.5rem 1rem", background: "var(--primary)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", marginRight: "0.5rem" }}>
-                                                Editar
-                                            </button>
-                                            <button 
-                                                onClick={() => handleEliminarProducto(producto.id)}
-                                                style={{ padding: "0.5rem 1rem", background: "var(--danger)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", marginRight: "0.5rem" }}>
-                                                Borrar
-                                            </button>
-                                            <button onClick={()=>handleProcesarProducto(producto.id)} style={{ padding: "0.5rem 1rem", background: "var(--primary)", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Procesar</button>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan={4} style={{ padding: "1rem", textAlign: "center", color: "var(--muted)" }}>No hay productos registrados</td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                <span className="small muted">
+                  {p.total_anuncios ? `${p.total_anuncios} anuncio${p.total_anuncios > 1 ? "s" : ""}` : "Sin anuncios todavía"}
+                </span>
+                <div className="inline" style={{ flexWrap: "nowrap" }}>
+                  {anunciable(p) ? (
+                    <Link to={`/crear?producto=${p.id}`} className="btn sm" style={{ flex: 1, background: "var(--accent-soft)", color: "var(--accent-ink)", borderColor: "transparent" }}>Crear anuncio</Link>
+                  ) : (
+                    <button className="btn sm" style={{ flex: 1 }} onClick={() => setEditando(p)}>Agregar fotos</button>
+                  )}
+                  <button className="btn icon-btn" aria-label={`Editar ${p.nombre}`} onClick={() => setEditando(p)}><Icon name="edit" size={16} /></button>
+                  <button className="btn icon-btn" aria-label={`Eliminar ${p.nombre}`} onClick={() => eliminar(p)}><Icon name="trash" size={16} /></button>
                 </div>
-            </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {editando && (
+        <PanelProducto
+          empresaId={empresa.id}
+          producto={editando === "nuevo" ? null : editando}
+          onClose={cerrarPanel}
+          onSaved={() => {
+            cerrarPanel();
+            cargar();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function PanelProducto({
+  empresaId,
+  producto,
+  onClose,
+  onSaved,
+}: {
+  empresaId: string;
+  producto: Producto | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const navigate = useNavigate();
+  const [tipo, setTipo] = useState<TipoOferta>(producto?.tipo ?? "producto");
+  const [nombre, setNombre] = useState(producto?.nombre ?? "");
+  const [precioTxt, setPrecioTxt] = useState(producto?.precio != null ? String(producto.precio) : "");
+  const [detalles, setDetalles] = useState<Record<string, string>>(producto?.detalles ?? {});
+  const [enlace, setEnlace] = useState(producto?.enlace ?? "");
+  const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
+  const [atributos, setAtributos] = useState<string[]>(producto?.atributos ?? []);
+  const [nuevoAtributo, setNuevoAtributo] = useState("");
+  const [existentes, setExistentes] = useState(producto?.imagenes ?? []);
+  const [archivos, setArchivos] = useState<{ file: File; url: string }[]>([]);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [mejorando, setMejorando] = useState(false);
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    accept: { "image/*": [] },
+    maxFiles: 10,
+    maxSize: 10 * 1024 * 1024,
+    onDrop: (ok, rechazados) => {
+      setArchivos((a) => [...a, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10));
+      if (rechazados.length) setError("Algunas imágenes no se aceptaron (máximo 10 MB cada una).");
+    },
+  });
+
+  // Liberar las vistas previas al cerrar el panel
+  const urls = useRef<string[]>([]);
+  useEffect(() => {
+    urls.current = archivos.map((a) => a.url);
+  }, [archivos]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  async function mejorar() {
+    if (!nombre.trim()) return setError("Escribe primero el nombre");
+    setMejorando(true);
+    setError("");
+    try {
+      const r = await api<{ descripcion: string; atributos: string[] }>("/ia/mejorar-descripcion", {
+        method: "POST",
+        json: { empresa_id: empresaId, nombre, descripcion, tipo },
+      });
+      setDescripcion(r.descripcion);
+      setAtributos((a) => [...new Set([...a, ...r.atributos])].slice(0, 12));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setMejorando(false);
+    }
+  }
+
+  async function quitarExistente(id: string) {
+    if (!confirm("¿Eliminar esta foto?")) return;
+    try {
+      await api(`/imagenes/${id}`, { method: "DELETE" });
+      setExistentes((x) => x.filter((i) => i.id !== id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  function agregarAtributo() {
+    const t = nuevoAtributo.trim();
+    if (t && !atributos.includes(t)) setAtributos([...atributos, t].slice(0, 12));
+    setNuevoAtributo("");
+  }
+
+  async function guardar(e: { preventDefault(): void }, crearAnuncio = false) {
+    e.preventDefault();
+    setError("");
+    setGuardando(true);
+    const fd = new FormData();
+    const camposTipo = new Set(info.campos.map((c) => c.clave));
+    fd.append("tipo", tipo);
+    fd.append("nombre", nombre);
+    fd.append("precio", precioTxt.replace(/[^0-9.]/g, ""));
+    fd.append("detalles", JSON.stringify(Object.fromEntries(Object.entries(detalles).filter(([k, v]) => camposTipo.has(k) && v.trim()))));
+    fd.append("enlace", enlace.trim());
+    fd.append("descripcion", descripcion);
+    fd.append("atributos", JSON.stringify(atributos));
+    archivos.forEach((a) => fd.append("imagenes", a.file));
+    try {
+      const r = producto
+        ? await api<{ producto: Producto }>(`/productos/${producto.id}`, { method: "PUT", body: fd })
+        : await api<{ producto: Producto }>(`/empresas/${empresaId}/productos`, { method: "POST", body: fd });
+      if (crearAnuncio) navigate(`/crear?producto=${r.producto.id}`);
+      else onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+      setGuardando(false);
+    }
+  }
+
+  const tieneFotos = existentes.length + archivos.length > 0;
+  const info = tipoInfo(tipo);
+
+  return (
+    <div className="panel-overlay" onClick={onClose}>
+      <form className="panel" role="dialog" aria-modal="true" aria-labelledby="panel-titulo" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <div className="between">
+          <h2 id="panel-titulo" className="h2">{producto ? `Editar: ${info.label.toLowerCase()}` : "Agregar al catálogo"}</h2>
+          <button type="button" className="btn icon-btn" aria-label="Cerrar" onClick={onClose}><Icon name="close" size={16} /></button>
+        </div>
+        {error && <div className="alert" role="alert">{error}</div>}
+
+        <div className="field">
+          <span className="label">¿Qué quieres anunciar?</span>
+          <div className="inline" role="group" aria-label="Tipo de oferta">
+            {TIPOS.map((t) => (
+              <button key={t.id} type="button" className="pill" style={{ minHeight: 34, fontSize: 13 }} aria-pressed={tipo === t.id} title={t.ayuda} onClick={() => setTipo(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <span className="xs muted">{info.ayuda}</span>
         </div>
 
-            <Modal open={AddProduct} onClose={handleCloseModal}>
-                <div style={{ maxWidth: "600px" }}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a", marginTop: "0" }}>
-                        + Agregar Producto
-                    </h2>
-                    
-                    <form onSubmit={handleSubmit}>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Nombre del producto:</label>
-                                <input
-                                    type="text"
-                                    value={nombre}
-                                    onChange={(e) => setNombre(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                    }}
-                                    placeholder="Ej: Laptop Dell"
-                                    required
-                                />
-                            </div>
+        <div {...getRootProps({ className: `dropzone ${isDragActive ? "drag" : ""}` })}>
+          <input {...getInputProps()} aria-label="Fotos del producto" />
+          <span style={{ color: "var(--accent)" }}><Icon name="upload" size={28} /></span>
+          <span style={{ fontWeight: 600, fontSize: 14 }}>Arrastra fotos o haz clic para elegir</span>
+          <span className="xs muted">
+            {info.fotoRequerida
+              ? "Hasta 10 imágenes · la primera es la que más usan los agentes"
+              : "Opcional · sin fotos, los agentes crean la imagen desde cero"}
+          </span>
+        </div>
+        {tieneFotos && (
+          <div className="mini-thumbs">
+            {existentes.map((i) => (
+              <div key={i.id} className="mini-thumb">
+                <img src={`/api/imagenes/${i.id}`} alt={i.nombre} />
+                <button type="button" aria-label="Eliminar foto" onClick={() => quitarExistente(i.id)}>×</button>
+              </div>
+            ))}
+            {archivos.map((a, idx) => (
+              <div key={a.url} className="mini-thumb">
+                <img src={a.url} alt={a.file.name} />
+                <button type="button" aria-label="Quitar foto" onClick={() => setArchivos(archivos.filter((_, j) => j !== idx))}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
 
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Precio ($):</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    value={precio}
-                                    onChange={(e) => setPrecio(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                    }}
-                                    placeholder="0.00"
-                                    required
-                                />
-                            </div>
+        <div className="field">
+          <label htmlFor="p-nombre">Nombre</label>
+          <input id="p-nombre" className="input" required maxLength={200} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="p-precio">
+            Precio (MXN) {!info.fotoRequerida && <span className="muted" style={{ fontWeight: 400 }}>· vacío si no aplica, 0 = gratis</span>}
+          </label>
+          <input id="p-precio" className="input" required={tipo === "producto"} inputMode="decimal" value={precioTxt} onChange={(e) => setPrecioTxt(e.target.value)} placeholder="0.00" />
+        </div>
+        {info.campos.map((c) => (
+          <div className="field" key={`${tipo}-${c.clave}`}>
+            <label htmlFor={`p-d-${c.clave}`}>{c.clave}</label>
+            {c.opciones ? (
+              <select id={`p-d-${c.clave}`} className="select" value={detalles[c.clave] ?? ""} onChange={(e) => setDetalles({ ...detalles, [c.clave]: e.target.value })}>
+                <option value="">Elige…</option>
+                {c.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input id={`p-d-${c.clave}`} className="input" maxLength={200} placeholder={c.placeholder} value={detalles[c.clave] ?? ""} onChange={(e) => setDetalles({ ...detalles, [c.clave]: e.target.value })} />
+            )}
+          </div>
+        ))}
+        <div className="field">
+          <label htmlFor="p-enlace">Enlace <span className="muted" style={{ fontWeight: 400 }}>· opcional: dónde comprar, inscribirse o unirse</span></label>
+          <input id="p-enlace" className="input" type="url" maxLength={500} placeholder="https://" value={enlace} onChange={(e) => setEnlace(e.target.value)} />
+        </div>
+        <div className="field">
+          <div className="between">
+            <label htmlFor="p-desc">Descripción</label>
+            <button type="button" className="btn ghost sm" onClick={mejorar} disabled={mejorando}>
+              {mejorando ? <span className="spinner" /> : <Icon name="sparkles" size={16} />} Mejorar con IA
+            </button>
+          </div>
+          <textarea id="p-desc" className="textarea" maxLength={2000} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="¿Qué es, qué incluye, qué lo hace especial?" />
+        </div>
+        <div className="field">
+          <span className="label">Puntos clave <span className="muted" style={{ fontWeight: 400 }}>· los agentes los usarán</span></span>
+          <div className="inline">
+            {atributos.map((a) => (
+              <span key={a} className="chip">{a}<button type="button" aria-label={`Quitar ${a}`} onClick={() => setAtributos(atributos.filter((x) => x !== a))}>×</button></span>
+            ))}
+          </div>
+          <div className="inline" style={{ flexWrap: "nowrap" }}>
+            <label htmlFor="p-attr" className="visually-hidden">Nuevo atributo</label>
+            <input id="p-attr" className="input" value={nuevoAtributo} maxLength={60} placeholder="Ej. sin azúcar" onChange={(e) => setNuevoAtributo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarAtributo(); } }} />
+            <button type="button" className="btn" onClick={agregarAtributo}>Añadir</button>
+          </div>
+        </div>
 
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Descripción:</label>
-                                <textarea
-                                    value={descripcion}
-                                    onChange={(e) => setDescripcion(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                        fontFamily: "inherit",
-                                    }}
-                                    rows={3}
-                                    placeholder="Describe tu producto de manera clara y detallada"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Imágenes del producto:</label>
-                                <div
-                                    {...getRootProps()}
-                                    style={{
-                                        border: isDragActive ? "2px solid var(--primary)" : "2px dashed var(--border)",
-                                        borderRadius: "8px",
-                                        padding: "2rem",
-                                        textAlign: "center",
-                                        cursor: "pointer",
-                                        transition: "all 0.3s ease",
-                                        backgroundColor: isDragActive ? "rgba(37, 99, 235, 0.05)" : "transparent",
-                                    }}
-                                >
-                                    <input {...getInputProps()} />
-                                    {isDragActive ? (
-                                        <div>
-                                            <p style={{ margin: "0", color: "var(--primary)", fontWeight: "600" }}>📎 Suelta las imágenes aquí</p>
-                                        </div>
-                                    ) : (
-                                        <div>
-                                            <p style={{ margin: "0 0 0.5rem 0", color: "#0f172a", fontWeight: "600" }}>📷 Arrastra imágenes o haz clic para seleccionar</p>
-                                            <p style={{ margin: "0", fontSize: "0.85rem", color: "var(--muted)" }}>
-                                                Formatos: JPG, PNG, GIF, WEBP (Máx. 10MB por imagen)
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {previews.length > 0 && (
-                                <div>
-                                    <h3 style={{ fontSize: "0.95rem", fontWeight: "600", marginBottom: "1rem", color: "#0f172a" }}>
-                                        Imágenes seleccionadas ({previews.length})
-                                    </h3>
-                                    <div style={{
-                                        display: "grid",
-                                        gridTemplateColumns: previews.length === 1 ? "1fr" : previews.length === 2 ? "1fr 1fr" : "repeat(2, 1fr)",
-                                        gap: "1rem",
-                                    }}>
-                                        {previews.map((preview, index) => (
-                                            <div key={index} style={{
-                                                position: "relative",
-                                                borderRadius: "8px",
-                                                overflow: "hidden",
-                                                border: "1px solid var(--border)",
-                                                aspectRatio: "1 / 1",
-                                                minHeight: "250px",
-                                                backgroundColor: "#f5f5f5",
-                                            }}>
-                                                <img
-                                                    src={preview}
-                                                    alt={`Preview ${index + 1}`}
-                                                    style={{
-                                                        width: "100%",
-                                                        height: "100%",
-                                                        objectFit: "cover",
-                                                    }}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => eliminarImagen(index)}
-                                                    style={{
-                                                        position: "absolute",
-                                                        top: "8px",
-                                                        right: "8px",
-                                                        background: "rgba(239, 68, 68, 0.9)",
-                                                        color: "white",
-                                                        border: "none",
-                                                        borderRadius: "50%",
-                                                        width: "28px",
-                                                        height: "28px",
-                                                        cursor: "pointer",
-                                                        fontSize: "1rem",
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                        justifyContent: "center",
-                                                        opacity: "1",
-                                                        transition: "all 0.2s ease",
-                                                    }}
-                                                    onMouseEnter={(e) => {
-                                                        e.currentTarget.style.opacity = "1";
-                                                    }}
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end", paddingTop: "1rem", borderTop: "1px solid var(--border)" }}>
-                                <button
-                                    type="button"
-                                    onClick={handleCloseModal}
-                                    style={{
-                                        padding: "0.75rem 1.5rem",
-                                        background: "white",
-                                        color: "var(--muted)",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        cursor: "pointer",
-                                        fontWeight: "600",
-                                        transition: "all 0.2s ease",
-                                    }}
-                                    disabled={subiendo}
-                                    onMouseEnter={(e) => {
-                                        if (!subiendo) e.currentTarget.style.backgroundColor = "#f5f5f5";
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.backgroundColor = "white";
-                                    }}
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    style={{
-                                        padding: "0.75rem 1.5rem",
-                                        background: subiendo ? "#ccc" : "var(--primary)",
-                                        color: "white",
-                                        border: "none",
-                                        borderRadius: "8px",
-                                        cursor: subiendo ? "not-allowed" : "pointer",
-                                        fontWeight: "600",
-                                        transition: "all 0.2s ease",
-                                    }}
-                                    disabled={subiendo}
-                                    onMouseEnter={(e) => {
-                                        if (!subiendo) e.currentTarget.style.opacity = "0.9";
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.opacity = "1";
-                                    }}
-                                >
-                                    {subiendo ? '⏳ Guardando...' : '✓ Agregar Producto'}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </Modal>
-
-            <Modal open={editandoId !== null} onClose={limpiarFormularioEditar}>
-                <div style={{ maxWidth: "600px" }}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a", marginTop: "0" }}>
-                        ✎ Editar Producto
-                    </h2>
-                    
-                    <form onSubmit={handleSubmitEditar}>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Nombre del producto:</label>
-                                <input
-                                    type="text"
-                                    value={nombreEditar}
-                                    onChange={(e) => setNombreEditar(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                    }}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Precio ($):</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    value={precioEditar}
-                                    onChange={(e) => setPrecioEditar(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                    }}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Descripción:</label>
-                                <textarea
-                                    value={descripcionEditar}
-                                    onChange={(e) => setDescripcionEditar(e.target.value)}
-                                    style={{
-                                        width: "100%",
-                                        padding: "0.75rem",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        fontSize: "0.95rem",
-                                        boxSizing: "border-box",
-                                        fontFamily: "inherit",
-                                    }}
-                                    rows={3}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "600", fontSize: "0.95rem", color: "#0f172a" }}>Agregar nuevas imágenes (opcional):</label>
-                                <div
-                                    {...getRootPropsEditar()}
-                                    style={{
-                                        border: isDragActiveEditar ? "2px solid var(--primary)" : "2px dashed var(--border)",
-                                        borderRadius: "8px",
-                                        padding: "2rem",
-                                        textAlign: "center",
-                                        cursor: "pointer",
-                                        transition: "all 0.3s ease",
-                                        backgroundColor: isDragActiveEditar ? "rgba(37, 99, 235, 0.05)" : "transparent",
-                                    }}
-                                >
-                                    <input {...getInputPropsEditar()} />
-                                    {isDragActiveEditar ? (
-                                        <div>
-                                            <p style={{ margin: "0", color: "var(--primary)", fontWeight: "600" }}>📎 Suelta las imágenes aquí</p>
-                                        </div>
-                                    ) : (
-                                        <div>
-                                            <p style={{ margin: "0 0 0.5rem 0", color: "#0f172a", fontWeight: "600" }}>📷 Arrastra imágenes o haz clic para seleccionar</p>
-                                            <p style={{ margin: "0", fontSize: "0.85rem", color: "var(--muted)" }}>
-                                                Formatos: JPG, PNG, GIF, WEBP (Máx. 10MB por imagen)
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {previewsEditar.length > 0 && (
-                                <div>
-                                    <h3 style={{ fontSize: "0.95rem", fontWeight: "600", marginBottom: "1rem", color: "#0f172a" }}>
-                                        Nuevas imágenes ({previewsEditar.length})
-                                    </h3>
-                                    <div style={{
-                                        display: "grid",
-                                        gridTemplateColumns: previewsEditar.length === 1 ? "1fr" : previewsEditar.length === 2 ? "1fr 1fr" : "repeat(2, 1fr)",
-                                        gap: "1rem",
-                                    }}>
-                                        {previewsEditar.map((preview, index) => (
-                                            <div key={index} style={{
-                                                position: "relative",
-                                                borderRadius: "8px",
-                                                overflow: "hidden",
-                                                border: "1px solid var(--border)",
-                                                aspectRatio: "1 / 1",
-                                                minHeight: "250px",
-                                                backgroundColor: "#f5f5f5",
-                                            }}>
-                                                <img
-                                                    src={preview}
-                                                    alt={`Preview ${index + 1}`}
-                                                    style={{
-                                                        width: "100%",
-                                                        height: "100%",
-                                                        objectFit: "cover",
-                                                    }}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => eliminarImagenEditar(index)}
-                                                    style={{
-                                                        position: "absolute",
-                                                        top: "8px",
-                                                        right: "8px",
-                                                        background: "rgba(239, 68, 68, 0.9)",
-                                                        color: "white",
-                                                        border: "none",
-                                                        borderRadius: "50%",
-                                                        width: "28px",
-                                                        height: "28px",
-                                                        cursor: "pointer",
-                                                        fontSize: "1rem",
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                        justifyContent: "center",
-                                                        opacity: "1",
-                                                        transition: "all 0.2s ease",
-                                                    }}
-                                                    onMouseEnter={(e) => {
-                                                        e.currentTarget.style.opacity = "1";
-                                                    }}
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end", paddingTop: "1rem", borderTop: "1px solid var(--border)" }}>
-                                <button
-                                    type="button"
-                                    onClick={limpiarFormularioEditar}
-                                    style={{
-                                        padding: "0.75rem 1.5rem",
-                                        background: "white",
-                                        color: "var(--muted)",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: "8px",
-                                        cursor: "pointer",
-                                        fontWeight: "600",
-                                        transition: "all 0.2s ease",
-                                    }}
-                                    disabled={subiendo}
-                                    onMouseEnter={(e) => {
-                                        if (!subiendo) e.currentTarget.style.backgroundColor = "#f5f5f5";
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.backgroundColor = "white";
-                                    }}
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    style={{
-                                        padding: "0.75rem 1.5rem",
-                                        background: subiendo ? "#ccc" : "var(--primary)",
-                                        color: "white",
-                                        border: "none",
-                                        borderRadius: "8px",
-                                        cursor: subiendo ? "not-allowed" : "pointer",
-                                        fontWeight: "600",
-                                        transition: "all 0.2s ease",
-                                    }}
-                                    disabled={subiendo}
-                                    onMouseEnter={(e) => {
-                                        if (!subiendo) e.currentTarget.style.opacity = "0.9";
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.opacity = "1";
-                                    }}
-                                >
-                                    {subiendo ? '⏳ Guardando...' : '✓ Guardar Cambios'}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </Modal>
-            
-            <Modal open={procesarModalOpen} onClose={() => setProcesarModalOpen(false)}>
-                <div style={{ maxWidth: "600px", background: "white", padding: "1.25rem 1.5rem", borderRadius: "12px", boxShadow: "0 10px 30px rgba(2,6,23,0.08)", color: "#0f172a" }}>
-                    <h2 style={{ fontSize: "1.25rem", fontWeight: "800", marginBottom: "0.75rem" }}>Opciones de procesamiento</h2>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                        <div>
-                            <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1rem", fontWeight: 700 }}>Opciones (Sí / No)</h3>
-                            <label style={{ display: "block", marginBottom: "0.5rem", color: "#0f172a" }}>
-                                <input type="checkbox" checked={incluyeDireccion} onChange={(e) => setIncluyeDireccion(e.target.checked)} style={{ marginRight: "0.5rem" }} />
-                                ¿Quiere que se añada la dirección registrada al anuncio?
-                            </label>
-                            <label style={{ display: "block", color: "#0f172a" }}>
-                                <input type="checkbox" checked={incluyeTelefono} onChange={(e) => setIncluyeTelefono(e.target.checked)} style={{ marginRight: "0.5rem" }} />
-                                ¿Quieres que se añada el número de teléfono registrado del usuario?
-                            </label>
-                        </div>
-
-                        <div>
-                            <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1rem", fontWeight: 700 }}>¿Tiene alguna idea del diseño en mente para el anuncio? (opcional)</h3>
-                            <textarea value={ideaDiseno} onChange={(e) => setIdeaDiseno(e.target.value)} placeholder="Sé específico: colores, estilo, disposición del texto, elementos a destacar..." style={{ width: "100%", minHeight: "120px", padding: "0.75rem", borderRadius: "8px", border: "1px solid var(--border)", boxSizing: "border-box", fontFamily: "inherit", background: "#fff", color: "#0f172a" }} />
-                        </div>
-
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", paddingTop: "0.5rem" }}>
-                            <button onClick={() => setProcesarModalOpen(false)} style={{ padding: "0.6rem 1rem", borderRadius: "8px", border: "1px solid var(--border)", background: "white", color: "var(--muted)" }}>Cancelar</button>
-                            <button onClick={submitProcesarOptions} style={{ padding: "0.6rem 1rem", borderRadius: "8px", background: "var(--primary)", color: "white", border: "none" }}>Procesar</button>
-                        </div>
-                    </div>
-                </div>
-            </Modal>
-
-            <Modal open={Words} onClose={() => setWords(false)}>
-                <div style={{ maxWidth: "800px" }}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
-                        📊 Palabras Procesadas
-                    </h2>
-                    {procesados.length > 0 ? (
-                        <div style={{ marginBottom: "2rem" }}>
-                            <p style={{ color: "#0f172a", fontWeight: "600", marginBottom: "1rem" }}>Palabras clave encontradas:</p>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-                                {procesados.map((p, index) => (
-                                    <div 
-                                        key={index}
-                                        style={{
-                                            background: "linear-gradient(135deg, #eef2ff, #c7d2fe)",
-                                            padding: "0.75rem 1rem",
-                                            borderRadius: "8px",
-                                            border: "1px solid #2563eb",
-                                        }}
-                                    >
-                                        <span style={{ color: "#0f172a", fontWeight: "600" }}>{p.palabra}</span>
-                                        <span style={{ color: "#2563eb", fontWeight: "700", marginLeft: "0.5rem" }}>
-                                            {(p.score * 100).toFixed(1)}%
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    ) : (
-                        <p style={{ color: "#6b7280", fontStyle: "italic" }}>No hay palabras procesadas</p>
-                    )}
-                </div>
-
-                <div style={{ marginTop: "2rem", paddingTop: "2rem", borderTop: "2px solid #e6e9ef" }}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
-                        Frases generadas
-                    </h2>
-                    {frasesGeneradas.length > 0 ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                            {frasesGeneradas.map((frase, index) => (
-                                <div
-                                    key={index}
-                                    style={{
-                                        background: "linear-gradient(135deg, #fef3c7, #fde68a)",
-                                        padding: "1rem",
-                                        borderRadius: "8px",
-                                        border: "1px solid #f59e0b",
-                                        color: "#92400e",
-                                    }}
-                                >
-                                    <p style={{ margin: "0", fontWeight: "500", lineHeight: "1.5" }}>
-                                        {frase}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p style={{ color: "#6b7280", fontStyle: "italic" }}>No hay frases generadas</p>
-                    )}
-                </div>
-
-                <div style={{ marginTop: "2rem", paddingTop: "2rem", borderTop: "2px solid #e6e9ef" }}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: "800", marginBottom: "1.5rem", color: "#0f172a" }}>
-                        🖼️ Imagen generada y coincidencias
-                    </h2>
-                    {imagenGenerada ? (
-                        <div style={{ marginBottom: "1.5rem" }}>
-                            <h3 style={{ margin: "0 0 0.75rem 0", color: "#0f172a", fontWeight: "700" }}>
-                                Imagen generada por el backend
-                            </h3>
-                            <div style={{ borderRadius: "12px", overflow: "hidden", border: "1px solid #e6e9ef", background: "white" }}>
-                                <img
-                                    src={imagenGenerada}
-                                    alt="Imagen generada"
-                                    style={{ width: "100%", height: "360px", objectFit: "contain", background: "#f5f5f5" }}
-                                />
-                            </div>
-                            <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
-                                <a href={imagenGenerada || "#"} download={`anuncio_${Date.now()}.png`} style={{ padding: "0.5rem 0.75rem", background: "#0f172a", color: "white", borderRadius: "8px", textDecoration: "none", fontWeight: 700 }}>Descargar imagen</a>
-                            </div>
-                        </div>
-                    ) : (
-                        <p style={{ color: "#6b7280", fontStyle: "italic", marginBottom: "1rem" }}>
-                            No se generó ninguna imagen publicitaria.
-                        </p>
-                    )}
-
-                    {imagenesCoincidentes.length > 0 ? (
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
-                            {imagenesCoincidentes.map((img) => (
-                                <div key={img.id} style={{ borderRadius: "8px", overflow: "hidden", border: "1px solid #e6e9ef" }}>
-                                    <img
-                                        src={`data:image/jpeg;base64,${img.foto}`}
-                                        alt={img.nombre}
-                                        style={{ width: "100%", height: "280px", objectFit: "cover" }}
-                                    />
-                                    <div style={{ padding: "1rem", background: "white" }}>
-                                        <p style={{ color: "#0f172a", fontWeight: "600", margin: "0 0 0.75rem 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                            {img.nombre}
-                                        </p>
-                                        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                                            {img.coincidencias.map((c, i) => (
-                                                <span
-                                                    key={i}
-                                                    style={{
-                                                        fontSize: "0.75rem",
-                                                        background: "#dbeafe",
-                                                        color: "#1e40af",
-                                                        padding: "0.25rem 0.75rem",
-                                                        borderRadius: "12px",
-                                                        fontWeight: "500",
-                                                    }}
-                                                >
-                                                    {c}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p style={{ color: "#6b7280", fontStyle: "italic", textAlign: "center" }}>
-                            Ninguna imagen coincide con las palabras clave
-                        </p>
-                    )}
-                </div>
-            </Modal>
-        </>
-    );
+        <div className="inline" style={{ marginTop: "auto", flexWrap: "nowrap" }}>
+          <button className="btn" style={{ flex: 1 }} disabled={guardando}>Guardar</button>
+          <button type="button" className="btn primary" style={{ flex: 1.4 }} disabled={guardando || (!!info.fotoRequerida && !tieneFotos)} onClick={(e) => guardar(e, true)}>
+            Guardar y crear anuncio
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 }
